@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "napisownia"
+version = "0.2.0"
+description = "Lokalny system do wyświetlania tekstów piosenek na ekranie HDMI (offline, cross-platform)."
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "SQLAlchemy>=2.0,<3",
+    "pydantic>=2.7,<3",
+    "Jinja2>=3.1,<4",
+    "python-multipart>=0.0.9",
+    "python-dotenv>=1.0,<2",
+    "qrcode[pil]>=7.4,<8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[project.scripts]
+napisownia = "napisownia.main:run"
+
+[tool.setuptools]
+packages = [
+    "napisownia",
+    "napisownia.domain",
+    "napisownia.core",
+    "napisownia.api",
+]
+
+[tool.pytest.ini_options]
+# tests import `napisownia` from the source tree at repo root
+pythonpath = ["napisownia"]
+testpaths = ["tests"]
+addopts = "-q -rfE"
+
+[tool.ruff]
+# Standard: prawdziwe bugi (F), bugbear (B), sortowanie importów (I),
+# niebezpieczne porównania/przypisania (E7xx). Wykluczone: E501 (linia za długa —
+# HTML/JS siedzi w .py), E402 (importy po definicjach — common w .py z HTML).
+line-length = 120
+target-version = "py310"
+extend-exclude = ["_e2e_*.py", "_scaffold.py", "_fullrun.log", "data", "piosenki", "napisownia.egg-info"]
+
+[tool.ruff.lint]
+select = ["F", "B", "I", "E711", "E712", "E721", "E741"]
+ignore = []
+
+# FastAPI: Body(...)/Depends(...) w defaultach argumentów to poprawny idiom.
+[tool.ruff.lint.per-file-ignores]
+"napisownia/api/*.py" = ["B008"]

@@ -1,0 +1,5 @@
+# Cross-platform line-ending normalization.
+# README documents Windows use, so let git normalize LF in the repo and
+# convert to the local platform on checkout. `* text=auto` already covers
+# every text file (incl. .md/.py/.toml) — no per-type rule needed.
+* text=auto

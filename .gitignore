@@ -1,0 +1,57 @@
+# --- Python / venv ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+dist/
+*.whl
+.venv/
+venv/
+env/
+
+# --- SQLite / runtime data (NIE dla GitHub) ---
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# --- Piosenki / okładki (dane, NIE dla GitHub) ---
+piosenki/
+covers/
+pisownia-*.json
+
+# --- Dokumentacja lokalna / dev (NIE dla GitHub) ---
+INSTRUKCJA_*.md
+AGENTS.md
+
+# --- Ad-hoc / testowe pliki (NIE dla GitHub) ---
+_e2e_*.py
+_scaffold.py
+add_song.py
+qrcode_*.html
+root_*.html
+
+# --- Secrets / real config ---
+.env
+app.env
+*.env.local
+scripts/example.env is tracked (contains only placeholders like "change-me").
+
+# --- Test / coverage caches ---
+.pytest_cache/
+.cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- OS / editor junk ---
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+*~
+.idea/
+.vscode/
