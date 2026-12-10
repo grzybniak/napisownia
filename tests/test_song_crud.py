@@ -19,8 +19,7 @@ def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=JSON, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), dict(resp.headers), resp.read().decode()
@@ -47,25 +46,21 @@ def test_song_crud_lifecycle_and_slide_cascade(live_server):
     assert code == 200, code
 
     # 2) create a song
-    code, song = call("POST", "/api/songs",
-                      {"title": "Start", "author": "X", "tags": ["a", "b"]})
+    code, song = call("POST", "/api/songs", {"title": "Start", "author": "X", "tags": ["a", "b"]})
     assert code == 200 and song.get("id"), (code, song)
     song_id = song["id"]
 
     # 3) add two slides so we can prove the cascade later
-    code, _ = call("POST", "/api/songs/%d/slides" % song_id,
-                   {"text": "zwrotka", "type": "verse"})
+    code, _ = call("POST", "/api/songs/%d/slides" % song_id, {"text": "zwrotka", "type": "verse"})
     assert code == 200, code
-    code, _ = call("POST", "/api/songs/%d/slides" % song_id,
-                   {"text": "refren", "type": "chorus"})
+    code, _ = call("POST", "/api/songs/%d/slides" % song_id, {"text": "refren", "type": "chorus"})
     assert code == 200, code
     code, slists = call("GET", "/api/songs")
     target = [r for r in slists if r["id"] == song_id]
     assert target and target[0]["slide_count"] == 2, slists
 
     # 4) update the song (title/author/tags) -> reflected in the listing
-    code, upd = call("PUT", "/api/songs/%d" % song_id,
-                     {"title": "Poedycja", "author": "Y", "tags": ["c"]})
+    code, upd = call("PUT", "/api/songs/%d" % song_id, {"title": "Poedycja", "author": "Y", "tags": ["c"]})
     assert code == 200 and upd.get("title") == "Poedycja", (code, upd)
     code, slists = call("GET", "/api/songs")
     target = [r for r in slists if r["id"] == song_id]
@@ -85,6 +80,7 @@ def test_song_crud_lifecycle_and_slide_cascade(live_server):
     # 6) slides cascaded away with the song (verified at the DB level through
     #    the same sessionmaker the app uses — no raw SQL outside the ORM)
     from napisownia.core.db import SlideTable
+
     with app.state.sessionmaker() as s:
         remaining = s.query(SlideTable).filter_by(song_id=song_id).all()
     assert remaining == [], "slides were not cascaded when the song was deleted"

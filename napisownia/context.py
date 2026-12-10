@@ -1,4 +1,5 @@
 """Runtime context: shared instances owned by one ASGI process/worker."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -20,8 +21,8 @@ class SvcContext:
 def create_context(settings) -> SvcContext:
     sm = init_db(settings.db_path)
     hub = Hub()
-     # __init__ loads the last state without broadcasting a spurious change to
-     # late-joining clients, so we wire the emit bridge only after creation.
+    # __init__ loads the last state without broadcasting a spurious change to
+    # late-joining clients, so we wire the emit bridge only after creation.
     service = PresentationService(sm, emit=None, config=settings)
     realtime.configure(hub, service)
     service._emit = realtime.make_emit()

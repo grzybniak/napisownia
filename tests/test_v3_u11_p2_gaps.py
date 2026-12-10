@@ -19,6 +19,7 @@ JSON = {"content-type": "application/json"}
 
 # ── helpers (same pattern as test_v3_u8_perlist_placeholder.py) ──────────────
 
+
 def _http(method, url, payload=None, jar=None, raw=None, headers=None):
     data = None
     hd = dict(headers or {})
@@ -29,8 +30,7 @@ def _http(method, url, payload=None, jar=None, raw=None, headers=None):
         hd["content-type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=hd, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), resp.read()
@@ -44,8 +44,7 @@ def _http(method, url, payload=None, jar=None, raw=None, headers=None):
 
 
 def _login(base, jar):
-    _http("POST", base + "/api/auth/login",
-          payload={"password": "admin"}, jar=jar)
+    _http("POST", base + "/api/auth/login", payload={"password": "admin"}, jar=jar)
 
 
 def _multipart(fields, file_field, filename, content, content_type):
@@ -57,9 +56,7 @@ def _multipart(fields, file_field, filename, content, content_type):
         lines.append(b"")
         lines.append(str(val).encode())
     lines.append(("--%s" % boundary).encode())
-    lines.append(
-        ('Content-Disposition: form-data; name="%s"; filename="%s"'
-         % (file_field, filename)).encode())
+    lines.append(('Content-Disposition: form-data; name="%s"; filename="%s"' % (file_field, filename)).encode())
     lines.append(("Content-Type: %s" % content_type).encode())
     lines.append(b"")
     lines.append(content)
@@ -70,9 +67,7 @@ def _multipart(fields, file_field, filename, content, content_type):
 
 
 # valid 1×1 transparent PNG (base64-encoded, then decoded — avoids hex pitfalls)
-PNG_1x1 = (
-    b'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwC'
-    b'AAAAK0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+PNG_1x1 = b"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAK0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 import base64 as _b64
 
 PNG_1x1 = _b64.b64decode(PNG_1x1)
@@ -94,13 +89,9 @@ def test_p2a_bad_mime_rejected(live_server):
     _login(base, jar)
 
     # 1. Bad MIME – text body labelled image/png
-    body, ctype = _multipart({"name": "falszywy-tekst"}, "file",
-                             "fake.png", b"this is not an image\n", "image/png")
-    req = urllib.request.Request(base + "/api/placeholders",
-                                data=body, headers={"content-type": ctype},
-                                method="POST")
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    body, ctype = _multipart({"name": "falszywy-tekst"}, "file", "fake.png", b"this is not an image\n", "image/png")
+    req = urllib.request.Request(base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     try:
         resp = opener.open(req, timeout=5)
         raise AssertionError(f"expected rejection, got {resp.getcode()}")
@@ -116,14 +107,11 @@ def test_p2a_bad_webp_rejected(live_server):
     _login(base, jar)
 
     # RIFF but not WEBP
-    body, ctype = _multipart({"name": "rick-av"}, "file",
-                             "fake.webp", b"RIFF\x00\x00\x00\x00AVI "
-                                b"\x00\x00\x00\x00", "image/webp")
-    req = urllib.request.Request(base + "/api/placeholders",
-                                data=body, headers={"content-type": ctype},
-                                method="POST")
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    body, ctype = _multipart(
+        {"name": "rick-av"}, "file", "fake.webp", b"RIFF\x00\x00\x00\x00AVI \x00\x00\x00\x00", "image/webp"
+    )
+    req = urllib.request.Request(base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     try:
         resp = opener.open(req, timeout=5)
         raise AssertionError(f"expected rejection, got {resp.getcode()}")
@@ -139,18 +127,17 @@ def test_p2a_good_images_succeed(live_server):
     _login(base, jar)
 
     samples = [
-        ("pr.png",  PNG_1x1,   "image/png"),
-        ("pr.gif",  GIF89A,    "image/gif"),
-        ("pr.webp", WEBP,      "image/webp"),
+        ("pr.png", PNG_1x1, "image/png"),
+        ("pr.gif", GIF89A, "image/gif"),
+        ("pr.webp", WEBP, "image/webp"),
     ]
     ids = []
     for fname, data, mime in samples:
         body, ctype = _multipart({"name": fname}, "file", fname, data, mime)
-        req = urllib.request.Request(base + "/api/placeholders",
-                                    data=body, headers={"content-type": ctype},
-                                    method="POST")
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        req = urllib.request.Request(
+            base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST"
+        )
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         out = json.loads(opener.open(req, timeout=5).read())
         assert out.get("id") is not None, f"{fname} should succeed: {out}"
         ids.append(out["id"])
@@ -158,6 +145,7 @@ def test_p2a_good_images_succeed(live_server):
 
 
 # ── P2-B: migration idempotency ───────────────────────────────────────────
+
 
 def test_p2b_migration_idempotent(tmp_path):
     """P2-B: running _migrate_missing_columns twice on a complete DB makes
@@ -168,15 +156,15 @@ def test_p2b_migration_idempotent(tmp_path):
     from napisownia.core.db import _migrate_missing_columns, init_db
 
     init_db(db_path)
-    eng = create_engine("sqlite:///" + db_path,
-                        connect_args={"check_same_thread": False})
+    eng = create_engine("sqlite:///" + db_path, connect_args={"check_same_thread": False})
 
     # First call after init_db should be a no-op (all columns already present)
     added_first = _migrate_missing_columns(eng)
-    assert added_first == [] or added_first is None or \
-        all(t != "events" or c != "custom_placeholder"
-            for t, c in (added_first or [])), \
-        f"second migration should not add custom_placeholder: {added_first}"
+    assert (
+        added_first == []
+        or added_first is None
+        or all(t != "events" or c != "custom_placeholder" for t, c in (added_first or []))
+    ), f"second migration should not add custom_placeholder: {added_first}"
 
     # Second call is definitely a no-op
     added_second = _migrate_missing_columns(eng)
@@ -190,6 +178,7 @@ def test_p2b_migration_idempotent(tmp_path):
 
 # ── P2-C: per-list placeholder removal falls back to global default ─────────
 
+
 def test_p2c_remove_perlist_falls_back_to_global(live_server):
     """P2-C: after a per-list override is set then removed, the display
     snapshot must fall back to the global default image and not crash."""
@@ -200,55 +189,43 @@ def test_p2c_remove_perlist_falls_back_to_global(live_server):
 
     # Create two placeholder images
     ids = []
-    for label, data, mime in (("GLOBAL", PNG_1x1, "image/png"),
-                               ("PERLIST", GIF89A, "image/gif")):
-        body, ctype = _multipart({"name": label}, "file", "x." + mime,
-                                 data, mime)
-        req = urllib.request.Request(base + "/api/placeholders",
-                                    data=body, headers={"content-type": ctype},
-                                    method="POST")
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+    for label, data, mime in (("GLOBAL", PNG_1x1, "image/png"), ("PERLIST", GIF89A, "image/gif")):
+        body, ctype = _multipart({"name": label}, "file", "x." + mime, data, mime)
+        req = urllib.request.Request(
+            base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST"
+        )
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         out = json.loads(opener.open(req, timeout=5).read())
         ids.append(out["id"])
 
     img_global, img_list = ids[0], ids[1]
 
     # Set global default
-    code, _ = _http("PUT", base + "/api/placeholders/default",
-                     payload={"image_id": img_global}, jar=jar)
+    code, _ = _http("PUT", base + "/api/placeholders/default", payload={"image_id": img_global}, jar=jar)
     assert code == 200, f"set global default: {code}"
 
     # Create event and set per-list override
-    code, ev_raw = _http("POST", base + "/api/events",
-                          payload={"name": "E"}, jar=jar)
+    code, ev_raw = _http("POST", base + "/api/events", payload={"name": "E"}, jar=jar)
     ev_id = json.loads(ev_raw)["id"]
 
-    code, raw = _http("PUT",
-                       f"{base}/api/events/{ev_id}/placeholder",
-                       payload={"image_id": img_list}, jar=jar)
+    code, raw = _http("PUT", f"{base}/api/events/{ev_id}/placeholder", payload={"image_id": img_list}, jar=jar)
     assert code == 200, f"set per-list: {code} {raw}"
 
     # Activate event, confirm per-list is shown
-    _http("POST", base + "/api/state/event",
-          payload={"event_id": ev_id}, jar=jar)
+    _http("POST", base + "/api/state/event", payload={"event_id": ev_id}, jar=jar)
     code, raw = _http("GET", base + "/api/display/snapshot", jar=jar)
     snap = json.loads(raw)
-    assert snap["placeholder"]["id"] == img_list, \
-        f"per-list not showing: {snap.get('placeholder')}"
+    assert snap["placeholder"]["id"] == img_list, f"per-list not showing: {snap.get('placeholder')}"
 
     # Clear per-list override
-    code, _ = _http("PUT",
-                     f"{base}/api/events/{ev_id}/placeholder",
-                     payload={"image_id": None}, jar=jar)
+    code, _ = _http("PUT", f"{base}/api/events/{ev_id}/placeholder", payload={"image_id": None}, jar=jar)
     assert code == 200, f"clear per-list: {code}"
 
     # Confirm fallback to global default (and not crash / 404)
     code, raw = _http("GET", base + "/api/display/snapshot", jar=jar)
     assert code == 200, f"snapshot after clear: {code}"
     snap = json.loads(raw)
-    assert snap["placeholder"]["id"] == img_global, \
-       f"fallback to global failed: {snap.get('placeholder')}"
+    assert snap["placeholder"]["id"] == img_global, f"fallback to global failed: {snap.get('placeholder')}"
 
 
 # ── P2-D: empty-state literals in rendered pages ──────────────────────────
@@ -257,8 +234,7 @@ def test_p2c_remove_perlist_falls_back_to_global(live_server):
 def _get_text(url, jar=None):
     req = urllib.request.Request(url, method="GET")
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     else:
         opener = urllib.request.build_opener()
     try:

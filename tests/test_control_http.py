@@ -12,8 +12,7 @@ def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=JSON, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), dict(resp.headers), resp.read().decode()
@@ -34,9 +33,7 @@ def test_mutation_without_cookie_is_forbidden(live_server):
 
 def test_login_wrong_password_fails(live_server):
     _, port = live_server
-    code, _, _ = _http(
-        "POST", "http://127.0.0.1:%d/api/auth/login" % port,
-        {"password": "nie-takie"})
+    code, _, _ = _http("POST", "http://127.0.0.1:%d/api/auth/login" % port, {"password": "nie-takie"})
     assert code == 401, f"wrong password returned {code}"
 
 
@@ -45,8 +42,7 @@ def test_login_then_gated_mutation_succeeds_and_changes_state(live_server):
     base = "http://127.0.0.1:%d" % port
 
     jar = http.cookiejar.CookieJar()
-    code, hdr, _ = _http("POST", base + "/api/auth/login",
-                            {"password": "admin"}, jar)
+    code, hdr, _ = _http("POST", base + "/api/auth/login", {"password": "admin"}, jar)
     assert code == 200, code
     set_cookie = hdr.get("Set-Cookie") or hdr.get("set-cookie") or ""
     assert "np_session=" in set_cookie, "no np_session Set-Cookie header"
@@ -60,13 +56,9 @@ def test_login_then_gated_mutation_succeeds_and_changes_state(live_server):
     code, song = call("POST", "/api/songs", {"title": "Kolosy", "author": "test"})
     assert code == 200 and song.get("id"), (code, song)
 
-    code, _ = call(
-         "POST", "/api/songs/%d/slides" % song["id"],
-         {"text": "zwrotka", "type": "verse"})
+    code, _ = call("POST", "/api/songs/%d/slides" % song["id"], {"text": "zwrotka", "type": "verse"})
     assert code == 200, code
-    code, _ = call(
-         "POST", "/api/songs/%d/slides" % song["id"],
-         {"text": "refren", "type": "chorus"})
+    code, _ = call("POST", "/api/songs/%d/slides" % song["id"], {"text": "refren", "type": "chorus"})
     assert code == 200, code
 
     code, _ = call("POST", "/api/state/select", {"song_id": song["id"]})

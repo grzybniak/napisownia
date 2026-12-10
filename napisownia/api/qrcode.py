@@ -6,6 +6,7 @@ Serves an HTML page with two QR codes:
 
 Uses qrcode library + Pillow for QR generation.
 """
+
 from __future__ import annotations
 
 import base64
@@ -44,13 +45,12 @@ NA_ROOT_JS = (
 )
 
 
-
 def _generate_qr_data(text: str) -> str:
     """Generate base64-encoded PNG QR code as data URI."""
     if not HAS_QR:
         return ""
     # Dynamic import to satisfy static type checker
-    qr_module = globals().get('qrcode')
+    qr_module = globals().get("qrcode")
     if qr_module is None:
         return ""
     qr = qr_module.make(text)
@@ -178,12 +178,12 @@ async def qrcode_page(request: Request) -> HTMLResponse:
     <a href="{{NA_ROOT_URL}}/" class="chip" style="cursor:pointer;text-decoration:none;display:inline-block"><span class="dot" style="background:#e94560"></span>← {{ qr_home }}</a>
   </div>
 </body>
-</html>"""
-        .replace("__TITLE__", escape(DEFAULT_TITLE))
+</html>""".replace("__TITLE__", escape(DEFAULT_TITLE))
         .replace("__WIFI_QR__", wifi_qr_data)
         .replace("__READER_QR__", reader_qr_data)
         .replace("__SSID__", escape(DEFAULT_SSID))
         .replace("__PASSWORD__", escape(DEFAULT_PASSWORD))
         .replace("__READER_URL__", escape(reader_url)),
-        lang)
+        lang,
+    )
     return HTMLResponse(content=_apply_prefix(html, get_settings().root))

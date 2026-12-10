@@ -28,8 +28,7 @@ def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=JSON, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), dict(resp.headers), resp.read().decode()
@@ -43,6 +42,7 @@ def _http(method, url, payload=None, jar=None):
 
 
 # --- UI: editor link on the merged /control dashboard ------------------------
+
 
 def test_edit_link_lives_on_merged_control(live_server):
     """V4 merge: the "✎" edit link opens from the single /control dashboard.
@@ -58,6 +58,7 @@ def test_edit_link_lives_on_merged_control(live_server):
 
 # --- GET /api/songs/{id}/full (public read, incl. slides) -------------------
 
+
 def test_get_song_full_returns_slides_and_joined_text(live_server):
     app, port = live_server
     base = "http://127.0.0.1:%d" % port
@@ -68,8 +69,7 @@ def test_get_song_full_returns_slides_and_joined_text(live_server):
         return code, (json.loads(raw) if raw else {})
 
     call("POST", "/api/auth/login", {"password": "admin"})
-    code, song = call("POST", "/api/songs",
-                       {"title": "Chwała", "author": "Ks. K.", "tags": []})
+    code, song = call("POST", "/api/songs", {"title": "Chwała", "author": "Ks. K.", "tags": []})
     assert code == 200 and song.get("id"), (code, song)
     sid = song["id"]
     call("POST", "/api/songs/%d/slides" % sid, {"text": "zwrotka", "type": "verse"})
@@ -87,6 +87,7 @@ def test_get_song_full_returns_slides_and_joined_text(live_server):
 
 
 # --- PUT /api/songs/{id}/text (gated bulk replace) --------------------------
+
 
 def test_put_song_text_bulk_replaces_slides(live_server):
     app, port = live_server
@@ -109,10 +110,9 @@ def test_put_song_text_bulk_replaces_slides(live_server):
         {"text": "nowy 2", "type": "chorus", "order": 1},
         {"text": "nowy 3", "type": "other", "order": 2},
     ]
-    code, out = call("PUT", "/api/songs/%d/text" % sid,
-                      {"title": "Noc nowa", "author": "Y", "slides": new})
+    code, out = call("PUT", "/api/songs/%d/text" % sid, {"title": "Noc nowa", "author": "Y", "slides": new})
     assert code == 200 and out.get("id") == sid, (code, out)
-    assert out.get("slides") == 3, out            # bulk replace, not append
+    assert out.get("slides") == 3, out  # bulk replace, not append
 
     code, full = call("GET", "/api/songs/%d/full" % sid)
     assert code == 200, code
@@ -141,12 +141,12 @@ def test_put_song_text_requires_auth(live_server):
 
     # attack the gated PUT with a FRESH unauthenticated jar -> refused
     anon = http.cookiejar.CookieJar()
-    code, _ = call("PUT", "/api/songs/%d/text" % sid,
-                    {"title": "hack", "slides": []}, j=anon)
+    code, _ = call("PUT", "/api/songs/%d/text" % sid, {"title": "hack", "slides": []}, j=anon)
     assert code in (401, 403), "unauthenticated PUT /text slipped through: %s" % code
 
 
 # --- GET /song/{id}/edit renders the editor; unknown id is a 404-ish page ----
+
 
 def test_song_edit_page_renders_prefilled(live_server):
     app, port = live_server
@@ -166,11 +166,15 @@ def test_song_edit_page_renders_prefilled(live_server):
     code, _hdr, raw = _http("GET", base + "/song/%d/edit" % sid, None, jar)
     assert code == 200, code
     # the editor's three fields and its save/PUT wiring are present
-    for tok in ('id="title"', 'id="author"', 'id="text"',
-                "function saveText", "/api/songs/\" + SONG_ID + \"/text",
-                'method: "PUT"'):
-        assert tok in raw or "NA_ROOT_URL + " + tok in raw, \
-            "editor token missing: %s" % tok
+    for tok in (
+        'id="title"',
+        'id="author"',
+        'id="text"',
+        "function saveText",
+        '/api/songs/" + SONG_ID + "/text',
+        'method: "PUT"',
+    ):
+        assert tok in raw or "NA_ROOT_URL + " + tok in raw, "editor token missing: %s" % tok
     # the page pre-fills from the song's current title/author/slides
     assert "Pre-fill" in raw
     assert "wiersz A" in raw
@@ -240,6 +244,7 @@ def test_editor_text_round_trips_slides(live_server):
         return code, (json.loads(raw) if raw else {})
 
     from napisownia.core.config import get_settings
+
     call("POST", "/api/auth/login", {"password": get_settings().password})
     code, song = call("POST", "/api/songs", {"title": "Rt", "author": "A"})
     sid = song["id"]
@@ -256,8 +261,7 @@ def test_editor_text_round_trips_slides(live_server):
     text = full["text"]
     # 2. simulate [Zapisz]: parse the text the way the browser does, PUT it back
     parsed = _parse_editor_text(text)
-    code, out = call("PUT", "/api/songs/%d/text" % sid,
-                     {"title": None, "author": None, "slides": parsed})
+    code, out = call("PUT", "/api/songs/%d/text" % sid, {"title": None, "author": None, "slides": parsed})
     assert code == 200 and out.get("slides") == 3, (code, out)
     # 3. re-read: every line preserved, types intact
     code, full2 = call("GET", "/api/songs/%d/full" % sid)
@@ -286,6 +290,7 @@ def test_edit_adds_a_slide_and_save_keeps_it(live_server):
         return code, (json.loads(raw) if raw else {})
 
     from napisownia.core.config import get_settings
+
     call("POST", "/api/auth/login", {"password": get_settings().password})
     code, song = call("POST", "/api/songs", {"title": "Dodaj", "author": "B"})
     sid = song["id"]
@@ -302,9 +307,11 @@ def test_edit_adds_a_slide_and_save_keeps_it(live_server):
     parsed = _parse_editor_text(text)
     added = {"text": "wiersz C\nwiersz C2", "type": "verse", "order": 2}
     parsed.append(added)
-    code, out = call("PUT", "/api/songs/%d/text" % sid,
-                     {"title": None, "author": None,
-                      "preserve_slide_count": False, "slides": parsed})
+    code, out = call(
+        "PUT",
+        "/api/songs/%d/text" % sid,
+        {"title": None, "author": None, "preserve_slide_count": False, "slides": parsed},
+    )
     assert code == 200, (code, out)
 
     # Re-read: the added slide survives the save (was 2, now 3).

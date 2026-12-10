@@ -30,6 +30,7 @@ Usage:
     python scripts/import_piosenki.py [--dir piosenki] [--db ./data/napisownia.db]
     python scripts/import_piosenki.py --check      # dry run, print parse report
 """
+
 from __future__ import annotations
 
 import argparse
@@ -188,8 +189,7 @@ def main() -> int:
         db_path = args.db
 
     files = sorted(
-        f for f in os.listdir(args.dir)
-        if f.lower().endswith(".txt") and os.path.isfile(os.path.join(args.dir, f))
+        f for f in os.listdir(args.dir) if f.lower().endswith(".txt") and os.path.isfile(os.path.join(args.dir, f))
     )
     print(f"directory: {args.dir}  ({len(files)} .txt files)")
     print(f"database : {db_path}  (exists: {os.path.exists(db_path)})")
@@ -199,9 +199,7 @@ def main() -> int:
     existing_titles: set[str] = set()
     if not args.check and sessionmaker is not None:
         with sessionmaker() as s:
-            existing_titles = {
-                load_cleaned_title_key(r.title or "") for r in catalog.list_songs(s)
-            }
+            existing_titles = {load_cleaned_title_key(r.title or "") for r in catalog.list_songs(s)}
 
     imported, skipped_dup, empty = 0, 0, 0
     anomalies: list[str] = []
@@ -247,8 +245,7 @@ def main() -> int:
             print(f"DRY  {fn:50s} -> {title!r}  ({len(slides)} slajdów, 'refren'={rep['chorus_seen']})")
 
     print("-" * 70)
-    print(f"PLIKI={len(files)}  Zaimportowane={imported}  Pominięte-zduba={skipped_dup}  "
-          f"Puste={empty}")
+    print(f"PLIKI={len(files)}  Zaimportowane={imported}  Pominięte-zduba={skipped_dup}  Puste={empty}")
     if anomalies:
         print(f"\n!! UWAGI ({len(anomalies)}):")
         for a in anomalies[:40]:

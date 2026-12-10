@@ -40,8 +40,7 @@ def _http(method, url, payload=None, jar=None, raw=None):
         headers["content-type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), resp.read()
@@ -64,9 +63,7 @@ def _multipart(fields, file_field, filename, content, content_type):
         lines.append(b"")
         lines.append(str(val).encode())
     lines.append(("--%s" % boundary).encode())
-    lines.append(
-        ('Content-Disposition: form-data; name="%s"; filename="%s"'
-         % (file_field, filename)).encode())
+    lines.append(('Content-Disposition: form-data; name="%s"; filename="%s"' % (file_field, filename)).encode())
     lines.append(("Content-Type: %s" % content_type).encode())
     lines.append(b"")
     lines.append(content)
@@ -78,11 +75,11 @@ def _multipart(fields, file_field, filename, content, content_type):
 
 # --- a tiny valid PNG (1x1 transparent) ------------------------------------
 
-Png1x1 = (
-     bytes.fromhex(
-          "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
-          "890000000d49444154789c6360000000020000329462f2050000000049454e44"
-          "ae426082"))
+Png1x1 = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
+    "890000000d49444154789c6360000000020000329462f2050000000049454e44"
+    "ae426082"
+)
 
 
 # --- public GET: empty global placeholder list -----------------------------
@@ -104,32 +101,27 @@ def test_upload_then_set_default_flows_into_snapshot(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = http.cookiejar.CookieJar()
 
-    code, raw = _http("POST", base + "/api/auth/login",
-                        payload={"password": "admin"}, jar=jar)
+    code, raw = _http("POST", base + "/api/auth/login", payload={"password": "admin"}, jar=jar)
     assert code == 200, "login failed: %s" % code
 
-     # upload a placeholder image (multipart `file`)
-    body, ctype = _multipart(
-         {"name": "Świąteczne tło"}, "file", "sxc.png", Png1x1, "image/png")
-    req = urllib.request.Request(base + "/api/placeholders",
-                                  data=body, headers={"content-type": ctype},
-                                  method="POST")
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    # upload a placeholder image (multipart `file`)
+    body, ctype = _multipart({"name": "Świąteczne tło"}, "file", "sxc.png", Png1x1, "image/png")
+    req = urllib.request.Request(base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     resp = opener.open(req, timeout=5)
     out = json.loads(resp.read())
     assert out.get("id") == 1, out
     assert out.get("mime") == "image/png", out
     assert out.get("size") == len(Png1x1), out
 
-     # it shows up in the (public) list and is already the global default
+    # it shows up in the (public) list and is already the global default
     code, raw = _http("GET", base + "/api/placeholders", jar=jar)
     assert code == 200, code
     listing = json.loads(raw)
     assert len(listing) == 1, listing
     assert listing[0]["is_default"] is True, listing
 
-     # the display snapshot now carries the placeholder (data_uri for the client)
+    # the display snapshot now carries the placeholder (data_uri for the client)
     code, raw = _http("GET", base + "/api/display/snapshot")
     snap = json.loads(raw)
     assert "placeholder" in snap, "snapshot missing placeholder key"
@@ -142,7 +134,7 @@ def test_upload_then_set_default_flows_into_snapshot(live_server):
     else:
         assert ph["data_uri"].startswith("data:image/png;base64,"), ph
 
-     # the raw-bytes GET endpoint serves the exact image
+    # the raw-bytes GET endpoint serves the exact image
     code, raw = _http("GET", base + "/api/placeholders/image/1")
     assert code == 200, code
     assert raw == Png1x1, "raw bytes don't match uploaded image"
@@ -158,19 +150,14 @@ def test_delete_global_default_is_refused(live_server):
     _http("POST", base + "/api/auth/login", payload={"password": "admin"}, jar=jar)
 
     body, ctype = _multipart({}, "file", "a.png", Png1x1, "image/png")
-    req = urllib.request.Request(base + "/api/placeholders",
-                                  data=body, headers={"content-type": ctype},
-                                  method="POST")
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    req = urllib.request.Request(base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     out = json.loads(opener.open(req, timeout=5).read())
-    _http("PUT", base + "/api/placeholders/default",
-            payload={"image_id": out["id"]}, jar=jar)
+    _http("PUT", base + "/api/placeholders/default", payload={"image_id": out["id"]}, jar=jar)
 
-     # refusing to delete the global default
+    # refusing to delete the global default
     code, raw = _http("DELETE", base + "/api/placeholders/%d" % out["id"], jar=jar)
-    assert code == 400, "deleting global default should be 400, got %s %s" % (
-         code, raw)
+    assert code == 400, "deleting global default should be 400, got %s %s" % (code, raw)
 
 
 # --- clear the default (image_id=null) -------------------------------------
@@ -182,19 +169,15 @@ def test_clear_global_default(live_server):
     jar = http.cookiejar.CookieJar()
     _http("POST", base + "/api/auth/login", payload={"password": "admin"}, jar=jar)
     body, ctype = _multipart({}, "file", "a.png", Png1x1, "image/png")
-    req = urllib.request.Request(base + "/api/placeholders",
-                                  data=body, headers={"content-type": ctype},
-                                  method="POST")
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    req = urllib.request.Request(base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     json.loads(opener.open(req, timeout=5).read())
 
-     # clear it
-    code, raw = _http("PUT", base + "/api/placeholders/default",
-                        payload={"image_id": None}, jar=jar)
+    # clear it
+    code, raw = _http("PUT", base + "/api/placeholders/default", payload={"image_id": None}, jar=jar)
     assert code == 200, "clear default: %s %s" % (code, raw)
 
-     # nothing is default now, and the snapshot carries no placeholder
+    # nothing is default now, and the snapshot carries no placeholder
     code, raw = _http("GET", base + "/api/placeholders")
     assert json.loads(raw)[0]["is_default"] is False
 
@@ -223,8 +206,7 @@ def test_non_image_upload_rejected(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = http.cookiejar.CookieJar()
     _http("POST", base + "/api/auth/login", payload={"password": "admin"}, jar=jar)
-    body, ctype = _multipart({}, "file", "doc.pdf", b"%PDF-1.4 junk",
-                             "application/pdf")
+    body, ctype = _multipart({}, "file", "doc.pdf", b"%PDF-1.4 junk", "application/pdf")
     # authenticated jar: the 400 (not 401) comes from the MIME check.
     code, raw = _http("POST", base + "/api/placeholders", jar=jar, raw=body)
     assert code == 400, "non-image upload should be rejected with 400, got %s" % code

@@ -15,6 +15,7 @@ Import never deletes.  A resource whose **title / name** matches an existing
 one is **fully overwritten** (metadata + slides / song list / image bytes);
 anything new is added.  Nothing that is absent from the import file is removed.
 """
+
 from __future__ import annotations
 
 import base64
@@ -76,8 +77,7 @@ def _song_dict(r: SongTable) -> dict:
         "notes": r.notes or "",
         "link": r.link or "",
         "tags": [t.strip() for t in (r.tags or "").split(",") if t.strip()],
-        "slides": [{"text": sl.text or "", "type": sl.type, "order": sl.order}
-                   for sl in slides],
+        "slides": [{"text": sl.text or "", "type": sl.type, "order": sl.order} for sl in slides],
     }
 
 
@@ -109,12 +109,14 @@ def _replace_slides(session, song_id: int, slides: list) -> int:
     for sld in slides:
         if not isinstance(sld, dict):
             continue
-        session.add(SlideTable(
-            song_id=song_id,
-            text=_norm(sld.get("text")),
-            type=SlideType.coerce(sld.get("type", "other")).value,
-            order=int(sld.get("order", n) or 0),
-        ))
+        session.add(
+            SlideTable(
+                song_id=song_id,
+                text=_norm(sld.get("text")),
+                type=SlideType.coerce(sld.get("type", "other")).value,
+                order=int(sld.get("order", n) or 0),
+            )
+        )
         n += 1
     return n
 
@@ -125,8 +127,7 @@ def export_songs(request: Request) -> dict:
     with sm() as s:
         rows = s.query(SongTable).order_by(SongTable.title).all()
         songs = [_song_dict(r) for r in rows]
-    return {"version": VERSION, "kind": "songs", "exported_at": _now_iso(),
-            "count": len(songs), "songs": songs}
+    return {"version": VERSION, "kind": "songs", "exported_at": _now_iso(), "count": len(songs), "songs": songs}
 
 
 @router.post("/import/songs", dependencies=[Depends(require_control)])
@@ -134,13 +135,11 @@ def import_songs(request: Request, payload: dict = Body(...)) -> dict:
     data = payload if isinstance(payload, dict) else {}
     incoming = data.get("songs")
     if not isinstance(incoming, list):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            "expected {'songs': [...]}")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "expected {'songs': [...]}")
     sm = _sm(request)
     added = updated = skipped = 0
     with sm() as s:
-        existing = {(r.title or "").strip().lower(): r
-                    for r in s.query(SongTable).all()}
+        existing = {(r.title or "").strip().lower(): r for r in s.query(SongTable).all()}
         for item in incoming:
             if not isinstance(item, dict):
                 skipped += 1
@@ -165,8 +164,7 @@ def import_songs(request: Request, payload: dict = Body(...)) -> dict:
                 existing[key] = row
                 added += 1
         s.commit()
-    return {"kind": "songs", "added": added, "updated": updated,
-            "skipped": skipped, "total": len(incoming)}
+    return {"kind": "songs", "added": added, "updated": updated, "skipped": skipped, "total": len(incoming)}
 
 
 # ===========================================================================
@@ -183,9 +181,11 @@ def _event_dict(e: EventTable, s) -> dict:
         "description": e.description or "",
         "custom_placeholder_name": cp_name,
         "songs": [
-            {"title": (lk.title_override or song.title) if song else "",
-             "title_override": lk.title_override or "",
-             "order": lk.order}
+            {
+                "title": (lk.title_override or song.title) if song else "",
+                "title_override": lk.title_override or "",
+                "order": lk.order,
+            }
             for lk in sorted(e.songs, key=lambda x: x.order)
             for song in [ct.get_song_by_id(s, lk.song_id)]
         ],
@@ -201,12 +201,9 @@ def export_playlists(request: Request, name: str | None = None) -> dict:
             # Exact match, case-insensitive (names are unique-ish in practice);
             # an unknown name exports zero events, not an error — the UI only
             # offers names that exist, so this is defensive.
-            rows = [e for e in rows
-                    if (e.name or "").strip().lower() == _norm(name).lower()]
-        events = [_event_dict(e, s)
-                  for e in sorted(rows, key=lambda x: x.name)]
-    return {"version": VERSION, "kind": "playlists", "exported_at": _now_iso(),
-            "count": len(events), "events": events}
+            rows = [e for e in rows if (e.name or "").strip().lower() == _norm(name).lower()]
+        events = [_event_dict(e, s) for e in sorted(rows, key=lambda x: x.name)]
+    return {"version": VERSION, "kind": "playlists", "exported_at": _now_iso(), "count": len(events), "events": events}
 
 
 @router.get("/playlists/options")
@@ -214,8 +211,7 @@ def playlist_options(request: Request) -> dict:
     """Names of all playlists (for the export selector on /import-export)."""
     sm = _sm(request)
     with sm() as s:
-        names = sorted((e.name or "") for e in s.query(EventTable).all()
-                       if (e.name or "").strip())
+        names = sorted((e.name or "") for e in s.query(EventTable).all() if (e.name or "").strip())
     return {"names": names}
 
 
@@ -223,8 +219,7 @@ def _resolve_placeholder_id(s, name: str | None) -> int | None:
     """Map a placeholder *name* to an existing image id, or None."""
     if not name:
         return None
-    img = s.query(PlaceholderImageTable).filter(
-        PlaceholderImageTable.name == name).first()
+    img = s.query(PlaceholderImageTable).filter(PlaceholderImageTable.name == name).first()
     return img.id if img is not None else None
 
 
@@ -234,8 +229,7 @@ def _replace_event_songs(s, event_id: int, items: list) -> tuple:
     ev = s.get(EventTable, event_id)
     if ev is None:
         return 0, []
-    by_title = {_norm(r.title).lower(): r
-                for r in s.query(SongTable).all()}
+    by_title = {_norm(r.title).lower(): r for r in s.query(SongTable).all()}
     for lk in list(ev.songs):
         s.delete(lk)
     s.flush()
@@ -250,8 +244,9 @@ def _replace_event_songs(s, event_id: int, items: list) -> tuple:
         if song is None:
             missing.append(t)
             continue
-        s.add(EventSongTable(event_id=event_id, song_id=song.id, order=i,
-                             title_override=_norm(it.get("title_override"))))
+        s.add(
+            EventSongTable(event_id=event_id, song_id=song.id, order=i, title_override=_norm(it.get("title_override")))
+        )
         linked += 1
     return linked, missing
 
@@ -263,15 +258,13 @@ def import_playlists(request: Request, payload: dict = Body(...)) -> dict:
     if incoming is None:
         incoming = data.get("events")
     if not isinstance(incoming, list):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            "expected {'playlists': [...]}")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "expected {'playlists': [...]}")
     sm = _sm(request)
     added = updated = 0
     total_linked = 0
     missing: list[str] = []
     with sm() as s:
-        existing = {(e.name or "").strip().lower(): e
-                    for e in s.query(EventTable).all()}
+        existing = {(e.name or "").strip().lower(): e for e in s.query(EventTable).all()}
         for item in incoming:
             if not isinstance(item, dict):
                 continue
@@ -294,9 +287,7 @@ def import_playlists(request: Request, payload: dict = Body(...)) -> dict:
                 linked, miss = _replace_event_songs(s, ev.id, songs)
                 updated += 1
             else:
-                ev = EventTable(name=name,
-                                date=_norm(item.get("date")),
-                                description=_norm(item.get("description")))
+                ev = EventTable(name=name, date=_norm(item.get("date")), description=_norm(item.get("description")))
                 if cp_name:
                     ev.custom_placeholder = cp_id
                 s.add(ev)
@@ -307,10 +298,14 @@ def import_playlists(request: Request, payload: dict = Body(...)) -> dict:
             total_linked += linked
             missing.extend(miss)
         s.commit()
-    return {"kind": "playlists", "added": added, "updated": updated,
-            "songs_linked": total_linked,
-            "missing_songs": sorted(set(missing)),
-            "total": len(incoming)}
+    return {
+        "kind": "playlists",
+        "added": added,
+        "updated": updated,
+        "songs_linked": total_linked,
+        "missing_songs": sorted(set(missing)),
+        "total": len(incoming),
+    }
 
 
 # ===========================================================================
@@ -328,16 +323,24 @@ def export_placeholders(request: Request) -> dict:
             img = s.get(PlaceholderImageTable, default_id)
             default_name = img.name if img is not None else None
         images = []
-        for im in s.query(PlaceholderImageTable).order_by(
-                PlaceholderImageTable.id).all():
-            images.append({
-                "name": im.name, "mime": im.mime, "size": im.size,
-                "data_b64": base64.b64encode(im.data or b"").decode("ascii"),
-            })
-    return {"version": VERSION, "kind": "placeholders",
-            "exported_at": _now_iso(),
-            "global_default_name": default_name, "stub_color": stub,
-            "count": len(images), "images": images}
+        for im in s.query(PlaceholderImageTable).order_by(PlaceholderImageTable.id).all():
+            images.append(
+                {
+                    "name": im.name,
+                    "mime": im.mime,
+                    "size": im.size,
+                    "data_b64": base64.b64encode(im.data or b"").decode("ascii"),
+                }
+            )
+    return {
+        "version": VERSION,
+        "kind": "placeholders",
+        "exported_at": _now_iso(),
+        "global_default_name": default_name,
+        "stub_color": stub,
+        "count": len(images),
+        "images": images,
+    }
 
 
 def _upsert_image(s, item: dict) -> str:
@@ -357,26 +360,22 @@ def _upsert_image(s, item: dict) -> str:
             return "skipped"
     else:
         data = b""
-    img = s.query(PlaceholderImageTable).filter(
-        PlaceholderImageTable.name == name).first()
+    img = s.query(PlaceholderImageTable).filter(PlaceholderImageTable.name == name).first()
     if img is not None:
         img.mime = mime
         img.data = data
         img.size = len(data)
         return "updated"
-    s.add(PlaceholderImageTable(name=name, mime=mime, data=data,
-                                size=len(data)))
+    s.add(PlaceholderImageTable(name=name, mime=mime, data=data, size=len(data)))
     return "added"
 
 
-@router.post("/import/placeholders",
-             dependencies=[Depends(require_control)])
+@router.post("/import/placeholders", dependencies=[Depends(require_control)])
 def import_placeholders(request: Request, payload: dict = Body(...)) -> dict:
     data = payload if isinstance(payload, dict) else {}
     images = data.get("images")
     if not isinstance(images, list):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            "expected {'images': [...]}")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "expected {'images': [...]}")
     sm = _sm(request)
     added = updated = skipped = 0
     with sm() as s:
@@ -395,18 +394,22 @@ def import_placeholders(request: Request, payload: dict = Body(...)) -> dict:
         # global default: resolved by name AFTER the upserts
         gname = _norm(data.get("global_default_name")) or None
         if gname:
-            img = s.query(PlaceholderImageTable).filter(
-                PlaceholderImageTable.name == gname).first()
+            img = s.query(PlaceholderImageTable).filter(PlaceholderImageTable.name == gname).first()
             if img is not None:
                 ct.set_global_default_placeholder(s, img.id)
         # ALWAYS commit: an import without global_default_name (or stub_color)
         # must still persist the image upserts — committing only inside the
         # gname branch silently rolled back every image write.
         s.commit()
-    return {"kind": "placeholders", "added": added, "updated": updated,
-            "skipped": skipped,
-            "global_default": _norm(data.get("global_default_name")) or None,
-            "stub_color": data.get("stub_color"), "total": len(images)}
+    return {
+        "kind": "placeholders",
+        "added": added,
+        "updated": updated,
+        "skipped": skipped,
+        "global_default": _norm(data.get("global_default_name")) or None,
+        "stub_color": data.get("stub_color"),
+        "total": len(images),
+    }
 
 
 # ===========================================================================
@@ -426,19 +429,22 @@ def sync_snapshot(request: Request) -> dict:
     sm = _sm(request)
     with sm() as s:
         songs = [_song_dict(r) for r in s.query(SongTable).all()]
-        events = [_event_dict(e, s)
-                  for e in s.query(EventTable).order_by(EventTable.name).all()]
+        events = [_event_dict(e, s) for e in s.query(EventTable).order_by(EventTable.name).all()]
         cfg = ct.get_placeholder_config(s)
         default_id = cfg.get("global_default_image_id")
         default_name = None
         if default_id is not None:
             img = s.get(PlaceholderImageTable, default_id)
             default_name = img.name if img is not None else None
-        images = [{
-            "name": im.name, "mime": im.mime, "size": im.size,
-            "data_b64": base64.b64encode(im.data or b"").decode("ascii"),
-        } for im in s.query(PlaceholderImageTable)
-                 .order_by(PlaceholderImageTable.id).all()]
+        images = [
+            {
+                "name": im.name,
+                "mime": im.mime,
+                "size": im.size,
+                "data_b64": base64.b64encode(im.data or b"").decode("ascii"),
+            }
+            for im in s.query(PlaceholderImageTable).order_by(PlaceholderImageTable.id).all()
+        ]
     return {
         "version": VERSION,
         "kind": "sync",
@@ -450,6 +456,5 @@ def sync_snapshot(request: Request) -> dict:
             "stub_color": cfg.get("stub_color"),
         },
         "placeholders": {"images": images},
-        "counts": {"songs": len(songs), "playlists": len(events),
-                   "images": len(images)},
+        "counts": {"songs": len(songs), "playlists": len(events), "images": len(images)},
     }

@@ -5,6 +5,7 @@ defaults 0.0.0.0:8000) and runs the FastAPI app under uvicorn.
 
     python run.py
 """
+
 from __future__ import annotations
 
 import argparse

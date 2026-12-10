@@ -5,6 +5,7 @@ DB (explicit Settings, so get_settings()'s module-global cache never leaks state
 between builds), and yields (app, port). Transport is real: a live server, real
 HTTP via urllib + a cookie jar, and (in WS tests) a real websockets client.
 """
+
 from __future__ import annotations
 
 import os
@@ -31,6 +32,7 @@ def _test_db_isolation():
     runs, in every xdist worker, and restores the original env var / cache after.
     """
     import napisownia.core.config as cfg
+
     orig_env = os.environ.get("NAPISOWNIA_DB_PATH")
     orig_prefix = os.environ.get("NAPISOWNIA_BASE_PREFIX")
     orig_qrcode_url = os.environ.get("NAPISOWNIA_QRCODE_URL")
@@ -89,6 +91,7 @@ def free_port() -> int:
     return the last port — uvicorn will fail loudly rather than hang.
     """
     import time
+
     port = 0
     for _ in range(50):
         s = socket.socket()
@@ -137,11 +140,10 @@ def live_server(tmp_path):
     app = appmod.build_app(Settings(db_path=db))
     app._e2e_port = free_port()
 
-    t = threading.Thread(
-        target=run_uvicorn, args=(app, "127.0.0.1", app._e2e_port), daemon=True)
+    t = threading.Thread(target=run_uvicorn, args=(app, "127.0.0.1", app._e2e_port), daemon=True)
     t.start()
 
-    deadline = time.time() + 10    # wait for the listen socket to accept
+    deadline = time.time() + 10  # wait for the listen socket to accept
     while time.time() < deadline:
         try:
             c = socket.create_connection(("127.0.0.1", app._e2e_port), timeout=0.25)

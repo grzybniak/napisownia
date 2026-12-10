@@ -10,6 +10,7 @@ mutations land in Krok 6/7; here the service IS the control path, so no
 fabricated "it works" claim — the assertion is a message that actually
 travels the socket).
 """
+
 from __future__ import annotations
 
 import json
@@ -24,6 +25,7 @@ import uvicorn
 from websockets.sync.client import connect as ws_connect
 
 # --- helpers ---------------------------------------------------------------
+
 
 def free_port() -> int:
     s = socket.socket()
@@ -60,8 +62,7 @@ def live_server(tmp_path):
     app = appmod.build_app(Settings(db_path=db))
     app._e2e_port = free_port()
 
-    t = threading.Thread(
-        target=run_uvicorn, args=(app, "127.0.0.1", app._e2e_port), daemon=True)
+    t = threading.Thread(target=run_uvicorn, args=(app, "127.0.0.1", app._e2e_port), daemon=True)
     t.start()
 
     deadline = time.time() + 10  # wait for the listen socket to accept
@@ -83,11 +84,11 @@ def live_server(tmp_path):
 
 # --- 1) display view HTML applies the active profile's CSS -----------------
 
+
 def test_display_html_applies_profile_css(live_server):
     "The /display HTML wires the payload's profile into the page's CSS."
     app, port = live_server
-    html = urllib.request.urlopen(
-        f"http://127.0.0.1:{port}/display", timeout=5).read().decode()
+    html = urllib.request.urlopen(f"http://127.0.0.1:{port}/display", timeout=5).read().decode()
     assert "applyProfile" in html, "display view must apply profile CSS"
     assert "profile" in html, "display view must reference the payload's profile"
     assert "cover_enabled" in html, "display view must handle cover (last-wins)"
@@ -106,12 +107,10 @@ def test_display_applyprofile_guards_absent_title(live_server):
     reference must be null-guarded.
     """
     app, port = live_server
-    html = urllib.request.urlopen(
-        f"http://127.0.0.1:{port}/display", timeout=5).read().decode()
+    html = urllib.request.urlopen(f"http://127.0.0.1:{port}/display", timeout=5).read().decode()
     assert 'id="title"' not in html, "#title must not be present in /display"
     # every line that touches title.style must null-guard it
-    bad = [ln for ln in html.splitlines()
-           if "title.style" in ln and "if(title)" not in ln]
+    bad = [ln for ln in html.splitlines() if "title.style" in ln and "if(title)" not in ln]
     assert not bad, "unguarded title.style reference(s): %r" % bad
 
 
@@ -123,12 +122,12 @@ def test_display_cover_blanks_title_and_meta(live_server):
     when cov (cover) is on.
     """
     app, port = live_server
-    html = urllib.request.urlopen(
-        f"http://127.0.0.1:{port}/display", timeout=5).read().decode()
+    html = urllib.request.urlopen(f"http://127.0.0.1:{port}/display", timeout=5).read().decode()
     # #title has been removed from /display HTML
     assert 'id="title"' not in html, "#title must not be present in /display"
-    assert "$('meta').textContent=(cov||qr)?''" in html, \
+    assert "$('meta').textContent=(cov||qr)?''" in html, (
         "cover must blank the meta line (song · slide/n), not just the slide"
+    )
     assert "$('slide').textContent=(cov||qr)?''" in html
 
 
@@ -142,6 +141,7 @@ def test_cover_toggle_reaches_display_ws_with_flag(live_server):
     uri = f"ws://127.0.0.1:{port}/ws/display"
 
     from napisownia.core.db import SlideTable, SongTable
+
     sm = app.state.sessionmaker
     with sm() as s:
         song = SongTable(title="Telefon", author="t")
@@ -158,13 +158,13 @@ def test_cover_toggle_reaches_display_ws_with_flag(live_server):
         snap = wait_msg(ws, timeout=5)
         assert snap["type"] == "state_snapshot", snap["type"]
         assert "cover_enabled" in snap["payload"], snap
-         # turn the cover on -> a cover_changed frame flips the flag to True
+        # turn the cover on -> a cover_changed frame flips the flag to True
         svc.toggle_cover()
         cov = wait_msg(ws, timeout=5)
         assert cov["type"] == "cover_changed", cov["type"]
         assert cov["payload"].get("cover_enabled") is True, cov["payload"]
-         # back off -> same granular event, flag cleared (the projector can
-         # repaint title + meta + slide back on).
+        # back off -> same granular event, flag cleared (the projector can
+        # repaint title + meta + slide back on).
         svc.toggle_cover()
         off = wait_msg(ws, timeout=5)
         assert off["type"] == "cover_changed", off["type"]
@@ -177,6 +177,7 @@ def test_state_change_propagates_to_display_ws(live_server):
     uri = f"ws://127.0.0.1:{port}/ws/display"
 
     from napisownia.core.db import SlideTable, SongTable
+
     sm = app.state.sessionmaker
     with sm() as s:
         song = SongTable(title="Kolosy", author="test")
@@ -197,13 +198,13 @@ def test_state_change_propagates_to_display_ws(live_server):
         assert first["type"] == "state_snapshot", first["type"]
         assert first["payload"].get("current_slide") is None
 
-        svc.select_song(song_id)     # control path: pick the song
+        svc.select_song(song_id)  # control path: pick the song
         mid = wait_msg(ws)
         assert mid["type"] == "song_changed", mid["type"]
         assert mid["payload"]["current_slide"]["text"] == "zwrotka"
         assert mid["payload"]["slide_index"] == 0
 
-        svc.next()     # advance one slide
+        svc.next()  # advance one slide
         nxt = wait_msg(ws)
         assert nxt["type"] == "slide_changed", nxt["type"]
         assert nxt["payload"]["current_slide"]["text"] == "refren"
@@ -212,9 +213,9 @@ def test_state_change_propagates_to_display_ws(live_server):
 
 # --- Krok 5: /reader phone view with ITS OWN independent text settings -------
 
+
 def _reader_html(app: "object", port: int) -> str:
-    return urllib.request.urlopen(
-        f"http://127.0.0.1:{port}/reader", timeout=5).read().decode()
+    return urllib.request.urlopen(f"http://127.0.0.1:{port}/reader", timeout=5).read().decode()
 
 
 def test_reader_html_has_own_settings_not_display_profile(live_server):
@@ -246,13 +247,14 @@ def test_state_change_propagates_to_reader_ws(live_server):
     uri = f"ws://127.0.0.1:{port}/ws/reader"
 
     from napisownia.core.db import SlideTable, SongTable
+
     sm = app.state.sessionmaker
     with sm() as s:
         song = SongTable(title="Telefon", author="test")
         song.slides = [
             SlideTable(text="zwrotka", type="verse", order=0),
             SlideTable(text="refren", type="chorus", order=1),
-            ]
+        ]
         s.add(song)
         s.commit()
         song_id = song.id

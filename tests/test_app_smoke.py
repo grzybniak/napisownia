@@ -7,6 +7,7 @@ Guards the exact regressions that broke the app layer:
 - public REST snapshot endpoints must be reachable
 No live server / no httpx needed: build the app and inspect the route table.
 """
+
 from __future__ import annotations
 
 import os
@@ -34,6 +35,7 @@ def _all_paths(app) -> set:
 def app():
     os.environ["NAPISOWNIA_DB_PATH"] = ":memory:"
     from napisownia.app import build_app
+
     return build_app()
 
 
@@ -45,6 +47,7 @@ def _p(prefix: str, p: str) -> str:
 
 def test_app_builds(app):
     from napisownia.core.config import get_settings
+
     prefix = get_settings().base_prefix  # "" when no prefix configured
     paths = _all_paths(app)
     # views
@@ -60,11 +63,15 @@ def test_app_builds(app):
     assert _p(prefix, "/api/display/snapshot") in paths
     # state navigation endpoints (the /control panel's ACTION_URL keys)
     for p in (
-        "/api/state/prev", "/api/state/next",
-        "/api/state/first", "/api/state/last",
-        "/api/state/cover", "/api/state/qr",
+        "/api/state/prev",
+        "/api/state/next",
+        "/api/state/first",
+        "/api/state/last",
+        "/api/state/cover",
+        "/api/state/qr",
         "/api/state/background",
-        "/api/state/confirm", "/api/state/cancel",
+        "/api/state/confirm",
+        "/api/state/cancel",
     ):
         assert _p(prefix, p) in paths, f"missing state action {_p(prefix, p)}"
     # the prefix is applied to the root; /health stays public & unprefixed
@@ -91,15 +98,17 @@ def test_control_panel_html_uses_prefixed_action_urls(app):
     prefix = get_settings_prefix(app)
     if prefix:
         for p in (
-            "/api/state/prev", "/api/state/next",
-            "/api/state/first", "/api/state/last",
-            "/api/state/cover", "/api/state/qr",
+            "/api/state/prev",
+            "/api/state/next",
+            "/api/state/first",
+            "/api/state/last",
+            "/api/state/cover",
+            "/api/state/qr",
             "/api/state/background",
-            "/api/state/confirm", "/api/state/cancel",
+            "/api/state/confirm",
+            "/api/state/cancel",
         ):
-            assert f'"{prefix}{p}"' in html, (
-                f"control HTML must reference prefixed {prefix}{p}"
-            )
+            assert f'"{prefix}{p}"' in html, f"control HTML must reference prefixed {prefix}{p}"
 
 
 def test_song_editor_html_uses_prefixed_return_urls(tmp_path, monkeypatch):
@@ -137,12 +146,8 @@ def test_song_editor_html_uses_prefixed_return_urls(tmp_path, monkeypatch):
     r = client.get(_p("/napisownia", "/song/1/edit"))
     assert r.status_code == 200
     html = r.text
-    assert "'/napisownia/control'" in html, (
-        "song-editor Powrót redirect must be prefixed: /napisownia/control"
-    )
-    assert "/napisownia/api/songs/" in html, (
-        "song-editor save must hit the prefixed API: /napisownia/api/songs/"
-    )
+    assert "'/napisownia/control'" in html, "song-editor Powrót redirect must be prefixed: /napisownia/control"
+    assert "/napisownia/api/songs/" in html, "song-editor save must hit the prefixed API: /napisownia/api/songs/"
 
 
 def test_apply_prefix_rewrites_ternary_string_literals():
@@ -157,7 +162,7 @@ def test_apply_prefix_rewrites_ternary_string_literals():
 
     base = "/napisownia"
     page = (
-        '  window.location.href = eventId\n'
+        "  window.location.href = eventId\n"
         "    ? '/control?event_id=' + encodeURIComponent(eventId)\n"
         "    : '/control';\n"
     )
@@ -181,11 +186,13 @@ def test_apply_prefix_leaves_concatenated_url_parts_alone():
 
 def get_settings_prefix(app) -> str:
     from napisownia.core.config import get_settings
+
     return get_settings().base_prefix
 
 
 def test_display_module_imports():
     from napisownia.api import display, display_router
+
     assert display.router is display_router
 
 
@@ -195,10 +202,12 @@ def test_health_route_and_main_entrypoint():
     assert "/health" in paths, "missing /health"
     # launch entry points must be importable (run.py, console-script)
     from napisownia.main import main, run
+
     assert main is run  # pyproject console-script maps to napisownia.main:run
 
 
 def build_app_health():
     os.environ["NAPISOWNIA_DB_PATH"] = ":memory:"
     from napisownia.app import build_app
+
     return build_app()

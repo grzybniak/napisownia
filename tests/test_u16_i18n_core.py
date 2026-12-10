@@ -6,6 +6,7 @@ Covers:
 - available_langs()
 - config.lang default and env override
 """
+
 from __future__ import annotations
 
 from napisownia.core.config import Settings
@@ -84,6 +85,7 @@ def test_render_page_whitespace_around_key():
 
 # --- U16d/e: page-specific keys ---
 
+
 def test_lst_keys_pl():
     assert t("pl", "lst_empty") == "Brak piosenek na tej playliście"
     assert t("pl", "lst_preview") == "Podgląd slajdu"
@@ -104,8 +106,8 @@ def test_ie2_keys_en():
 
 def test_lst_confirm_keys_en():
     # These use single-quoted strings with embedded double quotes
-    assert '{name}' in t("en", "lst_confirm_delete_list")
-    assert '{name}' in t("en", "lst_confirm_delete_song")
+    assert "{name}" in t("en", "lst_confirm_delete_list")
+    assert "{name}" in t("en", "lst_confirm_delete_song")
 
 
 def test_render_page_lst_placeholders():

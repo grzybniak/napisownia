@@ -11,6 +11,7 @@ Tests:
          crashing
   U11-E  cancel clears the pending pick
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -23,12 +24,12 @@ JSON = {"content-type": "application/json"}
 
 # ── shared helpers ──────────────────────────────────────────────────────────
 
+
 def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=JSON, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), resp.read().decode()
@@ -43,8 +44,7 @@ def _http(method, url, payload=None, jar=None):
 
 def _login_jar(base):
     jar = http.cookiejar.CookieJar()
-    code, raw = _http("POST", base + "/api/auth/login",
-                       {"password": "admin"}, jar=jar)
+    code, raw = _http("POST", base + "/api/auth/login", {"password": "admin"}, jar=jar)
     assert code == 200, (code, raw)
     return jar
 
@@ -56,35 +56,31 @@ def _build(port, jar, event_name, songs):
     """
     song_ids = []
     for title, author, slides in songs:
-        code, raw = _http("POST", "http://127.0.0.1:%d/api/songs" % port,
-                           {"title": title, "author": author}, jar=jar)
+        code, raw = _http("POST", "http://127.0.0.1:%d/api/songs" % port, {"title": title, "author": author}, jar=jar)
         assert code == 200, code
         sraw = json.loads(raw)
         sid = sraw["id"]
         assert sid, raw
         for text, stype in slides:
-            _http("POST",
-                  "http://127.0.0.1:%d/api/songs/%d/slides" % (port, sid),
-                  {"text": text, "type": stype}, jar=jar)
+            _http(
+                "POST", "http://127.0.0.1:%d/api/songs/%d/slides" % (port, sid), {"text": text, "type": stype}, jar=jar
+            )
         song_ids.append(sid)
-    code, eraw = _http("POST", "http://127.0.0.1:%d/api/events" % port,
-                        {"name": event_name, "date": "2026-09-19"}, jar=jar)
+    code, eraw = _http(
+        "POST", "http://127.0.0.1:%d/api/events" % port, {"name": event_name, "date": "2026-09-19"}, jar=jar
+    )
     assert code == 200, (code, eraw)
     ev = json.loads(eraw)
     eid = ev["id"]
     assert eid, eraw
     for sid in song_ids:
-        code, raw = _http("POST",
-                           "http://127.0.0.1:%d/api/events/%d/songs"
-                           % (port, eid),
-                           {"song_id": sid}, jar=jar)
+        code, raw = _http("POST", "http://127.0.0.1:%d/api/events/%d/songs" % (port, eid), {"song_id": sid}, jar=jar)
         assert code == 200, (code, raw)
     return eid, song_ids
 
 
-
-
 # ── U11-B: /control/list also carries the chooser ──────────────────────────
+
 
 def test_u11c_browse_and_confirm_three_song_event(live_server):
     """E2E: 3-song event.  Cold-start browse shows index=-1 dict.
@@ -96,16 +92,20 @@ def test_u11c_browse_and_confirm_three_song_event(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = _login_jar(base)
 
-    eid, sids = _build(port, jar, "Test 3-song event", [
-        ("Piosenka A", "Aut", [("slajd A0", "verse")]),
-        ("Piosenka B", "Aut", [("slajd B0", "verse"), ("slajd B1", "chorus")]),
-        ("Piosenka C", "Aut", [("slajd C0", "verse")]),
-    ])
+    eid, sids = _build(
+        port,
+        jar,
+        "Test 3-song event",
+        [
+            ("Piosenka A", "Aut", [("slajd A0", "verse")]),
+            ("Piosenka B", "Aut", [("slajd B0", "verse"), ("slajd B1", "chorus")]),
+            ("Piosenka C", "Aut", [("slajd C0", "verse")]),
+        ],
+    )
     s0, s1 = sids[0], sids[1]
 
     # 1. Activate event (no pending yet)
-    code, raw = _http("POST", base + "/api/state/event",
-                       {"event_id": eid}, jar=jar)
+    code, raw = _http("POST", base + "/api/state/event", {"event_id": eid}, jar=jar)
     assert code == 200, (code, raw)
 
     # 2. Cold-start browse: index=-1, count=3, all songs None
@@ -124,8 +124,7 @@ def test_u11c_browse_and_confirm_three_song_event(live_server):
     assert pend["song_id"] is None, pend
 
     # 3. Step forward (direction=1): cold-start picks first song (index 0)
-    code, raw = _http("POST", base + "/api/state/step",
-                       {"direction": 1}, jar=jar)
+    code, raw = _http("POST", base + "/api/state/step", {"direction": 1}, jar=jar)
     assert code == 200, (code, raw)
     code, raw = _http("GET", base + "/api/state/pending-browse", jar=jar)
     snap = json.loads(raw)
@@ -140,8 +139,7 @@ def test_u11c_browse_and_confirm_three_song_event(live_server):
     assert pend["next_song"]["title"] == "Piosenka B", pend
 
     # 4. Step forward again (direction=1): index=1
-    code, raw = _http("POST", base + "/api/state/step",
-                       {"direction": 1}, jar=jar)
+    code, raw = _http("POST", base + "/api/state/step", {"direction": 1}, jar=jar)
     assert code == 200, (code, raw)
     code, raw = _http("GET", base + "/api/state/pending-browse", jar=jar)
     snap = json.loads(raw)
@@ -162,8 +160,7 @@ def test_u11c_browse_and_confirm_three_song_event(live_server):
     assert pend["index"] == -1, "after cancel index should be -1: %s" % pend
 
     # 6. Cold-start again → confirm → active song is now song[0]
-    code, raw = _http("POST", base + "/api/state/step",
-                       {"direction": 1}, jar=jar)
+    code, raw = _http("POST", base + "/api/state/step", {"direction": 1}, jar=jar)
     assert code == 200, (code, raw)
     code, raw = _http("POST", base + "/api/state/confirm", jar=jar)
     assert code == 200, (code, raw)
@@ -177,6 +174,7 @@ def test_u11c_browse_and_confirm_three_song_event(live_server):
 
 # ── U11-D: cold-start browse is well-formed even with no active event ───────
 
+
 def test_u11d_browse_no_active_event(live_server):
     """E2E: no active event set.  /state/pending-browse returns a well-formed
     dict with all keys, event_id=None, count=0, index=-1."""
@@ -189,8 +187,7 @@ def test_u11d_browse_no_active_event(live_server):
     snap = json.loads(raw)
     pend = snap["pending"]
     assert pend is not None, "browse with no event should not return null"
-    for key in ("event_id", "event_name", "count", "index",
-                "song_id", "prev_song", "next_song", "current_song"):
+    for key in ("event_id", "event_name", "count", "index", "song_id", "prev_song", "next_song", "current_song"):
         assert key in pend, "missing key in browse snapshot: %s" % key
     assert pend["event_id"] is None, pend
     assert pend["event_name"] is None, pend
@@ -204,22 +201,26 @@ def test_u11d_browse_no_active_event(live_server):
 
 # ── U11-E: cancel clears pending ──────────────────────────────────────────
 
+
 def test_u11e_cancel_clears_pending(live_server):
     """E2E: propose a song, cancel, verify pending is cleared."""
     _, port = live_server
     base = "http://127.0.0.1:%d" % port
     jar = _login_jar(base)
 
-    eid, sids = _build(port, jar, "Cancel test", [
-        ("Song X", "Aut", [("xx", "verse")]),
-    ])
+    eid, sids = _build(
+        port,
+        jar,
+        "Cancel test",
+        [
+            ("Song X", "Aut", [("xx", "verse")]),
+        ],
+    )
 
-    code, raw = _http("POST", base + "/api/state/event",
-                       {"event_id": eid}, jar=jar)
+    code, raw = _http("POST", base + "/api/state/event", {"event_id": eid}, jar=jar)
     assert code == 200, (code, raw)
 
-    code, raw = _http("POST", base + "/api/state/step",
-                       {"direction": 1}, jar=jar)
+    code, raw = _http("POST", base + "/api/state/step", {"direction": 1}, jar=jar)
     assert code == 200, (code, raw)
 
     code, raw = _http("GET", base + "/api/state/pending-browse", jar=jar)
@@ -237,6 +238,7 @@ def test_u11e_cancel_clears_pending(live_server):
 
 # ── U11-F: after confirm, browsing continues from the ACTIVE position ────────
 
+
 def test_u11f_continue_browse_after_confirm(live_server):
     """E2E: 3-song event.  Cold-start → confirm starts song[0].  A further
     ◀/▶ browse must continue FROM the active position (song[0]) — the pending
@@ -246,20 +248,23 @@ def test_u11f_continue_browse_after_confirm(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = _login_jar(base)
 
-    eid, sids = _build(port, jar, "Continue test", [
-         ("Piosenka A", "Aut", [("slajd A0", "verse")]),
-         ("Piosenka B", "Aut", [("slajd B0", "verse")]),
-         ("Piosenka C", "Aut", [("slajd C0", "verse")]),
-    ])
+    eid, sids = _build(
+        port,
+        jar,
+        "Continue test",
+        [
+            ("Piosenka A", "Aut", [("slajd A0", "verse")]),
+            ("Piosenka B", "Aut", [("slajd B0", "verse")]),
+            ("Piosenka C", "Aut", [("slajd C0", "verse")]),
+        ],
+    )
     s0, s1, s2 = sids[0], sids[1], sids[2]
 
-    code, raw = _http("POST", base + "/api/state/event",
-                        {"event_id": eid}, jar=jar)
+    code, raw = _http("POST", base + "/api/state/event", {"event_id": eid}, jar=jar)
     assert code == 200, (code, raw)
 
     # Cold-start → first song becomes the pending pick (index 0).
-    code, raw = _http("POST", base + "/api/state/step",
-                        {"direction": 1}, jar=jar)
+    code, raw = _http("POST", base + "/api/state/step", {"direction": 1}, jar=jar)
     assert code == 200, (code, raw)
     code, raw = _http("GET", base + "/api/state/pending-browse", jar=jar)
     pend = json.loads(raw)["pending"]
@@ -284,8 +289,7 @@ def test_u11f_continue_browse_after_confirm(live_server):
 
     # Step forward: must CONTINUE from the active position → song[1], NOT
     # restart at song[0].
-    code, raw = _http("POST", base + "/api/state/step",
-                        {"direction": 1}, jar=jar)
+    code, raw = _http("POST", base + "/api/state/step", {"direction": 1}, jar=jar)
     assert code == 200, (code, raw)
     code, raw = _http("GET", base + "/api/state/pending-browse", jar=jar)
     pend = json.loads(raw)["pending"]
@@ -296,8 +300,7 @@ def test_u11f_continue_browse_after_confirm(live_server):
     assert pend["next_song"]["title"] == "Piosenka C", pend
 
     # Step forward again → song[2] (wraps at the end, not the start).
-    code, raw = _http("POST", base + "/api/state/step",
-                        {"direction": 1}, jar=jar)
+    code, raw = _http("POST", base + "/api/state/step", {"direction": 1}, jar=jar)
     assert code == 200, (code, raw)
     code, raw = _http("GET", base + "/api/state/pending-browse", jar=jar)
     pend = json.loads(raw)["pending"]

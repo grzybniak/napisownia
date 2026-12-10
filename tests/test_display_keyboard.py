@@ -9,6 +9,7 @@ G4.3 says the test is an HTML/JS grep check; this module:
       (/api/state/first, /api/state/last): 401 unauthenticated, a correct
       jump once logged in.  Real uvicorn transport.
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -19,12 +20,9 @@ import urllib.request
 
 def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
-    req = urllib.request.Request(
-        url, data=data,
-        headers={"content-type": "application/json"}, method=method)
+    req = urllib.request.Request(url, data=data, headers={"content-type": "application/json"}, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), dict(resp.headers), resp.read().decode()
@@ -35,8 +33,6 @@ def _http(method, url, payload=None, jar=None):
         return resp.getcode(), dict(resp.headers), resp.read().decode()
     except urllib.error.HTTPError as e:
         return e.code, dict(e.headers), (e.read().decode() or "")
-
-
 
 
 def test_state_first_last_are_gated(live_server):
@@ -51,19 +47,16 @@ def test_state_first_last_are_gated(live_server):
 
     jar = http.cookiejar.CookieJar()
     _, _r, _b = _http("POST", f"{base}/api/auth/login", {"password": "admin"}, jar)
-    code, _, raw = _http("POST", f"{base}/api/songs",
-                          {"title": "Kolosy", "author": "Jan"}, jar)
+    code, _, raw = _http("POST", f"{base}/api/songs", {"title": "Kolosy", "author": "Jan"}, jar)
     created = json.loads(raw)
     assert code == 200, raw
     song_id = created["id"]
 
     for text, s_type in (("zwrotka", "verse"), ("ref", "chorus")):
-        code, _, _ = _http("POST", f"{base}/api/songs/{song_id}/slides",
-        {"text": text, "type": s_type}, jar)
+        code, _, _ = _http("POST", f"{base}/api/songs/{song_id}/slides", {"text": text, "type": s_type}, jar)
         assert code == 200, f"add slide failed {text}: {code}"
 
-    code, _, raw = _http("POST", f"{base}/api/state/select",
-                               {"song_id": song_id}, jar)
+    code, _, raw = _http("POST", f"{base}/api/state/select", {"song_id": song_id}, jar)
     assert code == 200
     st = json.loads(raw)
     assert st["slide_index"] == 0
@@ -83,4 +76,3 @@ def test_state_first_last_are_gated(live_server):
     code, _, raw = _http("GET", f"{base}/api/state", jar=jar)
     state = json.loads(raw)
     assert state["slide_index"] == 1, "End (last) must jump to the last slide"
-

@@ -5,6 +5,7 @@ A short, signed token is issued after a correct password and stored in an
 READER are public but read-only, so they can show the active state without any
 credential. "Any logged-in user can control" — there are no per-operator roles.
 """
+
 from __future__ import annotations
 
 import hashlib

@@ -31,8 +31,7 @@ def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=JSON, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), dict(resp.headers), resp.read().decode()
@@ -50,11 +49,10 @@ def _http(method, url, payload=None, jar=None):
 # ----------------------------------------------------------------------------
 
 
-
-
 # ----------------------------------------------------------------------------
 # 2. E2E - the playlist REST flow, end to end over a live server
 # ----------------------------------------------------------------------------
+
 
 def test_control_playlist_full_lifecycle(live_server):
     """Create a list, add two songs, REORDER the queue via PUT
@@ -64,7 +62,7 @@ def test_control_playlist_full_lifecycle(live_server):
     app, port = live_server
     base = "http://127.0.0.1:%d" % port
 
-    jar_denied = http.cookiejar.CookieJar()       # no login -> 401 on mutations
+    jar_denied = http.cookiejar.CookieJar()  # no login -> 401 on mutations
 
     def gated(method, path, payload=None):
         code, _hdr, raw = _http(method, base + path, payload, jar_denied)
@@ -72,11 +70,9 @@ def test_control_playlist_full_lifecycle(live_server):
 
     # 0. the NEW playlist mutations are all auth-gated
     assert gated("POST", "/api/events", {"name": "X"}) == 401, "ungated create"
-    assert gated("PUT", "/api/events/1/songs",
-                 {"orders": []}) == 401, "ungated reorder"
+    assert gated("PUT", "/api/events/1/songs", {"orders": []}) == 401, "ungated reorder"
     assert gated("DELETE", "/api/events/1") == 401, "ungated delete"
-    assert gated("POST", "/api/events/1/songs",
-                 {"song_id": 1}) == 401, "ungated add"
+    assert gated("POST", "/api/events/1/songs", {"song_id": 1}) == 401, "ungated add"
     assert gated("DELETE", "/api/events/1/songs/1") == 401, "ungated remove"
 
     jar = http.cookiejar.CookieJar()
@@ -97,8 +93,7 @@ def test_control_playlist_full_lifecycle(live_server):
     s1, s2, s3 = s1["id"], s2["id"], s3["id"]
 
     # 2. create the list   (Nowa lista = POST /api/events)
-    code, ev = call("POST", "/api/events",
-                    {"name": "Liturgia", "date": "01.01"})
+    code, ev = call("POST", "/api/events", {"name": "Liturgia", "date": "01.01"})
     assert code == 200 and ev.get("id"), (code, ev)
     ev_id = ev["id"]
 
@@ -116,11 +111,16 @@ def test_control_playlist_full_lifecycle(live_server):
     # 4. REORDER the queue: beta(2) first, pierwsza(1) second.
     #    moveInQueue issues the FULL orders sequence via PUT /events/{id}/songs
     #    -- the endpoint nothing else in the suite exercises.
-    code, resp = call("PUT", "/api/events/%d/songs" % ev_id,
-                      {"orders": [
-                          {"song_id": s2, "order": 0},
-                          {"song_id": s1, "order": 1},
-                      ]})
+    code, resp = call(
+        "PUT",
+        "/api/events/%d/songs" % ev_id,
+        {
+            "orders": [
+                {"song_id": s2, "order": 0},
+                {"song_id": s1, "order": 1},
+            ]
+        },
+    )
     assert code == 200 and resp.get("ok") is True, (code, resp)
     code, rows = call("GET", "/api/events/%d/songs" % ev_id)
     assert [r["song_id"] for r in rows] == [s2, s1], "reorder not applied: %s" % rows
@@ -128,13 +128,16 @@ def test_control_playlist_full_lifecycle(live_server):
     # a blank title_override in the reorder is a no-op for existing links
     # (the UI always sends '': list_event_songs returns only `title`, so
     #  moveInQueue's `row.title_override || ''` is always empty)
-    code, resp = call("PUT", "/api/events/%d/songs" % ev_id,
-                      {"orders": [
-                          {"song_id": s2, "order": 0,
-                           "title_override": ""},
-                          {"song_id": s1, "order": 1,
-                           "title_override": ""},
-                      ]})
+    code, resp = call(
+        "PUT",
+        "/api/events/%d/songs" % ev_id,
+        {
+            "orders": [
+                {"song_id": s2, "order": 0, "title_override": ""},
+                {"song_id": s1, "order": 1, "title_override": ""},
+            ]
+        },
+    )
     assert code == 200 and resp.get("ok") is True, (code, resp)
     code, rows = call("GET", "/api/events/%d/songs" % ev_id)
     by_id = {r["song_id"]: r for r in rows}
@@ -157,8 +160,7 @@ def test_control_playlist_full_lifecycle(live_server):
     assert code == 404, "removal of an absent song returned %s" % code
 
     # 7. rename the list   (renameList = PUT /events/{id})
-    code, upd = call("PUT", "/api/events/%d" % ev_id,
-                     {"name": "Liturgia II", "date": "02.01"})
+    code, upd = call("PUT", "/api/events/%d" % ev_id, {"name": "Liturgia II", "date": "02.01"})
     assert code == 200 and upd.get("name") == "Liturgia II", (code, upd)
     code, listing = call("GET", "/api/events")
     target = [r for r in listing if r["id"] == ev_id]
@@ -184,8 +186,8 @@ def test_control_playlist_full_lifecycle(live_server):
 
     # 9. cascade: the song links are gone at the ORM level
     from napisownia.core.db import EventSongTable
+
     sm = app.state.sessionmaker
     with sm() as s:
-        remaining = s.query(EventSongTable).filter(
-             EventSongTable.event_id == ev_id).all()
+        remaining = s.query(EventSongTable).filter(EventSongTable.event_id == ev_id).all()
     assert remaining == [], "event links were not cascaded on delete"

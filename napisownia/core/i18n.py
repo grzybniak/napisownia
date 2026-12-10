@@ -5,6 +5,7 @@ Single source of truth: ``strings.py`` (a dict of ``{lang: {key: str}}``).
 pre-built HTML template with the string for the given language, and falls
 back to Polish (with a warning) for missing keys.
 """
+
 from __future__ import annotations
 
 import logging

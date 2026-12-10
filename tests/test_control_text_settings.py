@@ -6,6 +6,7 @@ no profile is active it creates a default one and activates it.  The write must
 land on the active profile AND be re-applied so a /display WS client re-renders
 from the same profile (render_payload carries the profile).
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -20,8 +21,7 @@ def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=JSON, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), dict(resp.headers), resp.read().decode()
@@ -35,15 +35,13 @@ def _http(method, url, payload=None, jar=None):
 
 
 def _login(base, jar):
-    code, _, _ = _http("POST", base + "/api/auth/login",
-                       {"password": "admin"}, jar)
+    code, _, _ = _http("POST", base + "/api/auth/login", {"password": "admin"}, jar)
     assert code == 200, code
 
 
 def test_unauthenticated_put_is_forbidden(live_server):
     _, port = live_server
-    code, _, _ = _http("PUT", "http://127.0.0.1:%d/api/profiles/active" % port,
-                       {"font_size": 80})
+    code, _, _ = _http("PUT", "http://127.0.0.1:%d/api/profiles/active" % port, {"font_size": 80})
     assert code in (401, 403), f"unauthenticated PUT returned {code}"
 
 
@@ -61,9 +59,7 @@ def test_put_creates_default_profile_when_none_active(live_server):
     assert code == 200
     assert st.get("profile") is None, st
 
-    code, prof = call("PUT", "/api/profiles/active",
-                      {"font_size": 96, "alignment": "justify",
-                       "width": "70%"})
+    code, prof = call("PUT", "/api/profiles/active", {"font_size": 96, "alignment": "justify", "width": "70%"})
     assert code == 200, code
     assert prof.get("profile", {}).get("font_size") == 96
     # /display now renders from the active profile.
@@ -91,8 +87,7 @@ def test_put_edits_active_profile_in_place(live_server):
     pid = prof["profile"]["id"]
 
     # edit only some fields; others stay as they were
-    code, prof2 = call("PUT", "/api/profiles/active",
-                       {"line_height": 2.0, "alignment": "right"})
+    code, prof2 = call("PUT", "/api/profiles/active", {"line_height": 2.0, "alignment": "right"})
     assert code == 200
     assert prof2["profile"]["id"] == pid
     assert prof2["profile"]["line_height"] == 2.0

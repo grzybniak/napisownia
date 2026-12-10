@@ -4,6 +4,7 @@ Adapts the pure domain dataclasses (napisownia.domain) to a SQL schema. The
 domain stays free of persistence concerns so it can be reused by future clients
 (Garmin/Bluetooth) without touching this module.
 """
+
 from __future__ import annotations
 
 import os
@@ -62,8 +63,10 @@ class SongTable(Base):
     created_at: Mapped[datetime] = Column(DateTime, default=_now)
     modified_at: Mapped[datetime] = Column(DateTime, default=_now, onupdate=_now)
     slides: Mapped[list["SlideTable"]] = relationship(
-        "SlideTable", cascade="all, delete-orphan",
-        order_by="SlideTable.order", back_populates="song_db",
+        "SlideTable",
+        cascade="all, delete-orphan",
+        order_by="SlideTable.order",
+        back_populates="song_db",
     )
 
 
@@ -92,8 +95,10 @@ class EventTable(Base):
     created_at: Mapped[datetime] = Column(DateTime, default=_now)
     modified_at: Mapped[datetime] = Column(DateTime, default=_now, onupdate=_now)
     songs: Mapped[list["EventSongTable"]] = relationship(
-        "EventSongTable", cascade="all, delete-orphan",
-        order_by="EventSongTable.order", back_populates="event_db",
+        "EventSongTable",
+        cascade="all, delete-orphan",
+        order_by="EventSongTable.order",
+        back_populates="event_db",
     )
 
 
@@ -150,6 +155,7 @@ class DisplayProfileTable(Base):
 
 class PresentationStateTable(Base):
     """Single row (id=1): last-known presentation state, persisted on shutdown."""
+
     __tablename__ = "presentation_state"
     id: Mapped[int] = Column(Integer, primary_key=True, default=1)
     event_id: Mapped[int | None] = Column(Integer, nullable=True)
@@ -184,6 +190,7 @@ class PresentationStateTable(Base):
 # --------------------------------------------------------------------
 class PlaceholderImageTable(Base):
     """A single available placeholder image (bytes stored as a BLOB)."""
+
     __tablename__ = "placeholder_images"
     id: Mapped[int] = Column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = Column(String(128), nullable=False, default="")
@@ -196,6 +203,7 @@ class PlaceholderImageTable(Base):
 
 class PlaceholderConfigTable(Base):
     """Singleton row (id=1): cover + background image pointers."""
+
     __tablename__ = "placeholder_config"
     id: Mapped[int] = Column(Integer, primary_key=True, autoincrement=True)
     # which PlaceholderImage is the global default (zaślepka); None = none yet
@@ -259,9 +267,7 @@ def _migrate_missing_columns(engine):
             for table in Base.metadata.tables.values():
                 if table.name not in existing_tables:
                     continue
-                table_cols = {
-                    c["name"]: c for c in inspector.get_columns(table.name)
-                }
+                table_cols = {c["name"]: c for c in inspector.get_columns(table.name)}
                 for col in table.columns:
                     if col.name in table_cols:
                         continue
@@ -269,7 +275,8 @@ def _migrate_missing_columns(engine):
                     if isinstance(dt, Boolean) or col.primary_key:
                         continue  # PK / boolean columns are risky to add
                     sql = "ALTER TABLE %s ADD COLUMN %s %s" % (
-                        table.name, col.name,
+                        table.name,
+                        col.name,
                         col.type.compile(engine.dialect),
                     )
                     dflt = _column_dialect_default(col)
@@ -282,16 +289,18 @@ def _migrate_missing_columns(engine):
     except Exception:
         # DDL on a user DB must never crash startup; log and move on.
         import logging
+
         logging.warning(
             "init_db: failed to reconcile missing columns: %s",
-            getattr(__import__("sys", fromlist=["exc_info"]).exc_info()[1],
-                    "__str__", lambda: "unknown"),
+            getattr(__import__("sys", fromlist=["exc_info"]).exc_info()[1], "__str__", lambda: "unknown"),
         )
         return
     return added
 
 
-DEFAULT_COVERS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "covers")
+DEFAULT_COVERS_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "covers"
+)
 
 
 def _seed_default_placeholder(sessionmaker):
@@ -302,6 +311,7 @@ def _seed_default_placeholder(sessionmaker):
     global default.  If the image is already seeded the call is a no-op.
     """
     import glob as glob_mod
+
     sm = sessionmaker()
     try:
         row = sm.get(PlaceholderConfigTable, 1)
@@ -327,17 +337,14 @@ def _seed_default_placeholder(sessionmaker):
         return
 
     import sys
+
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from napisownia.services import catalog as ct
 
     sm2 = sessionmaker()
     try:
         # Check if already seeded (by filename)
-        existing = (
-            sm2.query(PlaceholderImageTable)
-            .filter(PlaceholderImageTable.name == os.path.basename(fp))
-            .first()
-        )
+        existing = sm2.query(PlaceholderImageTable).filter(PlaceholderImageTable.name == os.path.basename(fp)).first()
         if existing:
             # Already seeded — just set as default if not yet
             cfg = sm2.get(PlaceholderConfigTable, 1)

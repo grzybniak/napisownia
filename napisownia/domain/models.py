@@ -7,6 +7,7 @@ Persistence (SQLite/SQLAlchemy) lives in `napisownia.core` and adapts to these
 types, so the domain can be tested and reused by future clients
 (Garmin/Bluetooth) without any coupling.
 """
+
 from __future__ import annotations
 
 import enum
@@ -18,11 +19,11 @@ from typing import Optional
 class SlideType(str, enum.Enum):
     """Type of a block / slide. Values mirror the Polish UI labels."""
 
-    VERSE = "verse"        # ZWROTKA
-    CHORUS = "chorus"      # REFREN
-    BRIDGE = "bridge"      # BRIDGE
-    OTHER = "other"        # inna / nagłówek
-    QRCODE = "qrcode"    # prezentacja QR na /display
+    VERSE = "verse"  # ZWROTKA
+    CHORUS = "chorus"  # REFREN
+    BRIDGE = "bridge"  # BRIDGE
+    OTHER = "other"  # inna / nagłówek
+    QRCODE = "qrcode"  # prezentacja QR na /display
 
     @classmethod
     def coerce(cls, value):
@@ -31,11 +32,17 @@ class SlideType(str, enum.Enum):
             return value
         text = str(value).strip().lower()
         aliases = {
-            "verse": cls.VERSE, "zwrotka": cls.VERSE,
-            "chorus": cls.CHORUS, "refren": cls.CHORUS,
-            "bridge": cls.BRIDGE, "most": cls.BRIDGE,
-            "other": cls.OTHER, "inna": cls.OTHER, "tytul": cls.OTHER,
-            "qrcode": cls.QRCODE, "qr": cls.QRCODE,
+            "verse": cls.VERSE,
+            "zwrotka": cls.VERSE,
+            "chorus": cls.CHORUS,
+            "refren": cls.CHORUS,
+            "bridge": cls.BRIDGE,
+            "most": cls.BRIDGE,
+            "other": cls.OTHER,
+            "inna": cls.OTHER,
+            "tytul": cls.OTHER,
+            "qrcode": cls.QRCODE,
+            "qr": cls.QRCODE,
         }
         return aliases.get(text, cls.OTHER)
 
@@ -115,7 +122,7 @@ class AppEvent:
     """A scheduled event / list with its own ordering, independent of the lib."""
 
     name: str = ""
-    date: str = ""            # free text, e.g. "Niedziela 16.09"
+    date: str = ""  # free text, e.g. "Niedziela 16.09"
     description: str = ""
     songs: list = field(default_factory=list)  # list[EventSong], ordered
     id: Optional[int] = None
@@ -136,8 +143,7 @@ class AppEvent:
         return out
 
     def add_song(self, song_id: int, title_override: str = "") -> EventSong:
-        es = EventSong(song_id=song_id, order=len(self.songs),
-                       title_override=title_override)
+        es = EventSong(song_id=song_id, order=len(self.songs), title_override=title_override)
         self.songs.append(es)
         self.songs.sort(key=lambda e: e.order)
         for i, e in enumerate(self.songs):
@@ -179,7 +185,7 @@ class DisplayProfile:
     font_size: int = 90
     margin: int = 40
     line_height: float = 1.1
-    alignment: str = "center"   # left / center / right / justify
+    alignment: str = "center"  # left / center / right / justify
     width: str = "100%"
     # U12: per-element spacing (free CSS values); defaults mirror the
     # baked-in /display CSS so a "Domyślny" profile looks unchanged.
@@ -230,20 +236,20 @@ class PresentationState:
     # Independent of cover_enabled (which paints the image OVER the text).
     background_enabled: bool = False
     active_profile_id: Optional[int] = None
-     # G3: the "wybrano piosenkę — wymaga potwierdzenia" state. A pending song
+    # G3: the "wybrano piosenkę — wymaga potwierdzenia" state. A pending song
     # is chosen but NOT started: every client sees it, nobody's frame changes
     # until confirm_pending(). See spec §6 / DoD #7.
     pending_song_id: Optional[int] = None
     pending_event_id: Optional[int] = None
 
-     # --- transitions (the spec's "last command wins") ----------------------
+    # --- transitions (the spec's "last command wins") ----------------------
     def next_slide(self, song: "Optional[Song]") -> "PresentationState":
-        
+
         idx = song.next_index(self.slide_index) if song else self.slide_index
         return replace(self, slide_index=idx)
 
     def prev_slide(self, song: "Optional[Song]") -> "PresentationState":
-        
+
         idx = song.prev_index(self.slide_index) if song else self.slide_index
         return replace(self, slide_index=idx)
 
@@ -258,7 +264,7 @@ class PresentationState:
         "Selecting a new song ALWAYS resets the slide index to 0."
         return replace(self, song_id=song.id, slide_index=0)
 
-     # --- G3: confirmation workflow (wybierz → potwierdź) ------------------
+    # --- G3: confirmation workflow (wybierz → potwierdź) ------------------
     def set_pending(self, song_id, event_id: "Optional[int]" = None):
         "Choose a song WITHOUT starting it: stash it as pending."
         ev = event_id if event_id is not None else self.event_id

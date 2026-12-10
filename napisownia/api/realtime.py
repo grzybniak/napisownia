@@ -4,6 +4,7 @@ The presentation service's ``apply()`` calls ``emit(old, new)`` on every
 transition; we bridge that into the async Hub and send a granular event type
 (song_changed / slide_changed / cover_changed / ...) with a full render payload.
 """
+
 from __future__ import annotations
 
 import json
@@ -53,11 +54,10 @@ def diff_type(old, new) -> str:
         return "event_changed"
     if old.active_profile_id != new.active_profile_id:
         return "profile_changed"
-      # G3: pending-selection changes (propose / cancel).  A *confirm* also moves
-      # the active song, so it is already caught by the song_changed branch above;
-      # what reaches here is a pure propose or cancel.
-    if (old.pending_song_id != new.pending_song_id
-            or old.pending_event_id != new.pending_event_id):
+    # G3: pending-selection changes (propose / cancel).  A *confirm* also moves
+    # the active song, so it is already caught by the song_changed branch above;
+    # what reaches here is a pure propose or cancel.
+    if old.pending_song_id != new.pending_song_id or old.pending_event_id != new.pending_event_id:
         return "pending_changed"
     return "state_changed"
 
@@ -69,6 +69,7 @@ def make_emit():
     def emit(old, new):
         event_type = diff_type(old, new)
         hub.emit(event_type, (old, new))
+
     return emit
 
 
@@ -78,18 +79,22 @@ async def _pump(ws, q, mode: str = "display"):
     mode="display" (default): data_uri (full-res) for projectors/readers.
     mode="control": thumb_url (small JPEG) for the operator panel.
     """
-    await ws.send_json({
-        "type": "state_snapshot",
-        "version": hub_ref.version,
-        "payload": svc_ref.render_payload(mode=mode),
-    })
-    while True:
-        event_type, _pair = await q.get()
-        await ws.send_json({
-            "type": event_type,
+    await ws.send_json(
+        {
+            "type": "state_snapshot",
             "version": hub_ref.version,
             "payload": svc_ref.render_payload(mode=mode),
-        })
+        }
+    )
+    while True:
+        event_type, _pair = await q.get()
+        await ws.send_json(
+            {
+                "type": event_type,
+                "version": hub_ref.version,
+                "payload": svc_ref.render_payload(mode=mode),
+            }
+        )
 
 
 async def _handle(ws: WebSocket, name: str, mode: str = "display"):

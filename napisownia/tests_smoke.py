@@ -1,4 +1,5 @@
 """Smoke test: Persistence -> PresentationService over a real temp DB."""
+
 import os
 import tempfile
 

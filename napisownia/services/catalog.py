@@ -1,4 +1,5 @@
 """Catalog CRUD: songs, slides, events, and display profiles."""
+
 from __future__ import annotations
 
 from sqlalchemy.orm import Session
@@ -21,41 +22,72 @@ from ..domain import SlideType
 def list_songs(session: Session, limit: int = 1000):
     return session.query(SongTable).order_by(SongTable.title).limit(limit).all()
 
+
 def get_song(session: Session, song_id: int):
     return session.get(SongTable, song_id)
 
-def create_song(session: Session, title: str, author: str = "",
-                tags: list[str] | None = None,
-                lyricist: str = "", performer: str = "",
-                key: str = "", tempo: str = "", notes: str = "",
-                link: str = ""):
-    row = SongTable(title=title or "", author=author or "", tags=",".join(tags or []),
-                       lyricist=lyricist or "", performer=performer or "",
-                       key=key or "", tempo=tempo or "", notes=notes or "",
-                       link=link or "")
+
+def create_song(
+    session: Session,
+    title: str,
+    author: str = "",
+    tags: list[str] | None = None,
+    lyricist: str = "",
+    performer: str = "",
+    key: str = "",
+    tempo: str = "",
+    notes: str = "",
+    link: str = "",
+):
+    row = SongTable(
+        title=title or "",
+        author=author or "",
+        tags=",".join(tags or []),
+        lyricist=lyricist or "",
+        performer=performer or "",
+        key=key or "",
+        tempo=tempo or "",
+        notes=notes or "",
+        link=link or "",
+    )
     session.add(row)
     session.commit()
     session.refresh(row)
     return row
 
-def update_song(session: Session, song_id: int, title: str, author: str,
-                tags: list[str],
-                lyricist: str | None = None, performer: str | None = None,
-                key: str | None = None, tempo: str | None = None,
-                notes: str | None = None, link: str | None = None):
+
+def update_song(
+    session: Session,
+    song_id: int,
+    title: str,
+    author: str,
+    tags: list[str],
+    lyricist: str | None = None,
+    performer: str | None = None,
+    key: str | None = None,
+    tempo: str | None = None,
+    notes: str | None = None,
+    link: str | None = None,
+):
     row = session.get(SongTable, song_id)
     if row is None:
         return None
     row.title = title or row.title
     row.author = author or ""
     row.tags = ",".join(t.strip() for t in tags if t.strip())
-    for attr, val in (("lyricist", lyricist), ("performer", performer),
-                      ("key", key), ("tempo", tempo), ("notes", notes),
-                      ("link", link)):
+    for attr, val in (
+        ("lyricist", lyricist),
+        ("performer", performer),
+        ("key", key),
+        ("tempo", tempo),
+        ("notes", notes),
+        ("link", link),
+    ):
         if val is not None:
             setattr(row, attr, val)
     session.commit()
     return row
+
 
 def delete_song(session: Session, song_id: int):
     row = session.get(SongTable, song_id)
@@ -81,6 +113,7 @@ def add_slide(session, song_id, text="", stype="other", order=None):
     session.refresh(sl)
     return sl
 
+
 def update_slide(session, slide_id, text=None, stype=None, order=None):
     sl = session.get(SlideTable, slide_id)
     if sl is None:
@@ -94,6 +127,7 @@ def update_slide(session, slide_id, text=None, stype=None, order=None):
     session.commit()
     return sl
 
+
 def delete_slide(session, slide_id):
     sl = session.get(SlideTable, slide_id)
     if sl is None:
@@ -101,6 +135,7 @@ def delete_slide(session, slide_id):
     session.delete(sl)
     session.commit()
     return True
+
 
 def reorder_slides(session, song_id, slide_ids):
     s = get_song(session, song_id)
@@ -120,20 +155,22 @@ def reorder_slides(session, song_id, slide_ids):
 def list_events(session):
     return sorted(session.query(EventTable).all(), key=lambda e: e.name)
 
+
 def get_event(session, event_id):
     return session.get(EventTable, event_id)
 
+
 def create_event(session, name, date="", description="", custom_placeholder=None):
-    row = EventTable(name=name or "", date=date or "", description=description or "",
-                     custom_placeholder=custom_placeholder)
+    row = EventTable(
+        name=name or "", date=date or "", description=description or "", custom_placeholder=custom_placeholder
+    )
     session.add(row)
     session.commit()
     session.refresh(row)
     return row
 
 
-def update_event(session, event_id, name=None, date=None, description=None,
-                 custom_placeholder=None):
+def update_event(session, event_id, name=None, date=None, description=None, custom_placeholder=None):
     row = session.get(EventTable, event_id)
     if row is None:
         return None
@@ -150,6 +187,7 @@ def update_event(session, event_id, name=None, date=None, description=None,
     session.commit()
     return row
 
+
 def delete_event(session, event_id):
     row = session.get(EventTable, event_id)
     if row is None:
@@ -159,10 +197,14 @@ def delete_event(session, event_id):
     image_id = row.custom_placeholder
     if image_id is not None:
         cfg = session.get(PlaceholderConfigTable, 1)
-        other = session.query(EventTable).filter(
-            EventTable.id != event_id,
-            EventTable.custom_placeholder == image_id,
-        ).first()
+        other = (
+            session.query(EventTable)
+            .filter(
+                EventTable.id != event_id,
+                EventTable.custom_placeholder == image_id,
+            )
+            .first()
+        )
         if not other:
             image = session.get(PlaceholderImageTable, image_id)
             if image is not None:
@@ -173,17 +215,18 @@ def delete_event(session, event_id):
     session.commit()
     return True
 
+
 def add_song_to_event(session, event_id, song_id, title_override=""):
     ev = session.get(EventTable, event_id)
     if ev is None:
         raise KeyError("event not found")
     maxorder = max((e.order for e in ev.songs), default=-1)
-    link = EventSongTable(event_id=event_id, song_id=song_id, order=maxorder + 1,
-                          title_override=title_override or "")
+    link = EventSongTable(event_id=event_id, song_id=song_id, order=maxorder + 1, title_override=title_override or "")
     ev.songs.append(link)
     session.commit()
     session.refresh(link)
     return link
+
 
 def remove_song_from_event(session, event_id, order):
     ev = session.get(EventTable, event_id)
@@ -232,6 +275,7 @@ def remove_song_from_event_by_link(session, event_id, link_id):
             return True
     return False
 
+
 def reorder_event_songs(session, event_id, orders: list[dict]) -> bool:
     """orders = [{order: <new_order>, song_id: <id>}] in new sequence.
 
@@ -253,8 +297,7 @@ def reorder_event_songs(session, event_id, orders: list[dict]) -> bool:
         elif sid is not None:
             link = existing_by_song.get(sid)
         if link is None and sid is not None:
-            link = EventSongTable(event_id=event_id, song_id=sid, order=i,
-                                  title_override=o.get("title_override", ""))
+            link = EventSongTable(event_id=event_id, song_id=sid, order=i, title_override=o.get("title_override", ""))
             ev.songs.append(link)
         if link is not None:
             link.order = i
@@ -266,24 +309,41 @@ def reorder_event_songs(session, event_id, orders: list[dict]) -> bool:
 # Display profiles
 # ---------------------------------------------------------------------------
 def list_profiles(session):
-    return sorted(session.query(DisplayProfileTable).all(),
-                  key=lambda p: p.name or "")
+    return sorted(session.query(DisplayProfileTable).all(), key=lambda p: p.name or "")
+
 
 def get_profile(session, profile_id):
     return session.get(DisplayProfileTable, profile_id)
 
-def create_profile(session, name, aspect="16:9", resolution="1920x1080",
-                   font="Georgia, serif", font_size=64, margin=40,
-                   line_height=1.35, alignment="center", width="100%"):
+
+def create_profile(
+    session,
+    name,
+    aspect="16:9",
+    resolution="1920x1080",
+    font="Georgia, serif",
+    font_size=64,
+    margin=40,
+    line_height=1.35,
+    alignment="center",
+    width="100%",
+):
     row = DisplayProfileTable(
-        name=name, aspect=aspect, resolution=resolution, font=font,
-        font_size=font_size, margin=margin, line_height=line_height,
-        alignment=alignment, width=width,
-      )
+        name=name,
+        aspect=aspect,
+        resolution=resolution,
+        font=font,
+        font_size=font_size,
+        margin=margin,
+        line_height=line_height,
+        alignment=alignment,
+        width=width,
+    )
     session.add(row)
     session.commit()
     session.refresh(row)
     return row
+
 
 def update_profile(session, profile_id, **kwargs):
     row = session.get(DisplayProfileTable, profile_id)
@@ -302,11 +362,13 @@ def update_profile(session, profile_id, **kwargs):
 def get_song_by_id(session, song_id):
     return session.get(SongTable, song_id)
 
+
 def list_slides(session, song_id):
     s = get_song_by_id(session, song_id)
     if s is None:
         return []
     return sorted(s.slides, key=lambda x: x.order)
+
 
 def list_event_songs(session, event_id):
     """Return event songs ordered, each as a dict with song + override link."""
@@ -318,23 +380,24 @@ def list_event_songs(session, event_id):
         song = get_song_by_id(session, link.song_id)
         if song is None:
             continue
-        out.append({
-                  "link_id": link.id,
-                  "link_order": link.order,
-                  "song_id": song.id,
-                  "title": link.title_override or song.title,
-                  "author": song.author,
-                  "lyricist": song.lyricist or "",
-                  "performer": song.performer or "",
-                  "key": song.key or "",
-                  "tempo": song.tempo or "",
-                  "notes": song.notes or "",
-                  "link": song.link or "",
-                  "slide_count": len(song.slides),
-                  "slide_preview": (song.slides[0].text[:80] if song.slides else ""),
-                  "max_lines": max((len(sl.text.splitlines()) for sl in song.slides),
-                                  default=0),
-              })
+        out.append(
+            {
+                "link_id": link.id,
+                "link_order": link.order,
+                "song_id": song.id,
+                "title": link.title_override or song.title,
+                "author": song.author,
+                "lyricist": song.lyricist or "",
+                "performer": song.performer or "",
+                "key": song.key or "",
+                "tempo": song.tempo or "",
+                "notes": song.notes or "",
+                "link": song.link or "",
+                "slide_count": len(song.slides),
+                "slide_preview": (song.slides[0].text[:80] if song.slides else ""),
+                "max_lines": max((len(sl.text.splitlines()) for sl in song.slides), default=0),
+            }
+        )
     return out
 
 
@@ -352,6 +415,7 @@ def check_song(session: Session, song_id: int, max_chars: int | None = None) -> 
     value comes from ``Settings.max_slide_warning_chars``.
     """
     from ..core.config import get_settings
+
     s = get_song_by_id(session, song_id)
     if s is None:
         raise KeyError("song not found: %r" % song_id)
@@ -360,13 +424,15 @@ def check_song(session: Session, song_id: int, max_chars: int | None = None) -> 
     for sl in list_slides(session, song_id):
         text = sl.text or ""
         length = len(text)
-        out.append({
-            "slide_id": sl.id,
-            "order": sl.order,
-            "type": sl.type,
-            "length": length,
-            "too_long": length > limit,
-        })
+        out.append(
+            {
+                "slide_id": sl.id,
+                "order": sl.order,
+                "type": sl.type,
+                "length": length,
+                "too_long": length > limit,
+            }
+        )
     too_long = [e for e in out if e["too_long"]]
     return {
         "song_id": song_id,
@@ -388,9 +454,13 @@ def check_song(session: Session, song_id: int, max_chars: int | None = None) -> 
 # Changing the global default never deletes the previous image's bytes, so
 # it stays selectable later (spec 7.3).
 # ====================================================================
-PLACEHOLDER_MAX_BYTES = 8 * 1024 * 1024    # 8 MB cap on "wgraj wlasny"
+PLACEHOLDER_MAX_BYTES = 8 * 1024 * 1024  # 8 MB cap on "wgraj wlasny"
 PLACEHOLDER_MIMES = (
-    "image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp",
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "image/gif",
+    "image/webp",
 )
 
 
@@ -402,11 +472,11 @@ PLACEHOLDER_MIMES = (
 #
 # Signatures: standard magic bytes for PNG, JPEG, GIF, WEBP.
 _IMAGE_SIG: dict = {
-    "image/png":  b"\x89PNG\r\n\x1a\n",
+    "image/png": b"\x89PNG\r\n\x1a\n",
     "image/jpeg": b"\xff\xd8\xff",
-    "image/jpg":  b"\xff\xd8\xff",
-    "image/gif":  b"GIF8",      # shared prefix of GIF87a/GIF89a (both accepted
-                                 # by the per-format check below)
+    "image/jpg": b"\xff\xd8\xff",
+    "image/gif": b"GIF8",  # shared prefix of GIF87a/GIF89a (both accepted
+    # by the per-format check below)
     "image/webp": b"RIFF",
 }
 
@@ -436,13 +506,13 @@ def _image_signature_ok(mime: str, data: bytes) -> bool:
 def add_placeholder_image(s: Session, name: str, mime: str, data: bytes) -> dict:
     """Store a new placeholder image, return its public id.
 
-   `name` is a human label; `data` is the raw image bytes.  Nothing is
-  ever deleted here, so existing placeholders survive a "set as default".
+     `name` is a human label; `data` is the raw image bytes.  Nothing is
+    ever deleted here, so existing placeholders survive a "set as default".
 
-   V3 U9 adds an integrity check: the raw bytes must start with the magic
-   signature of the declared MIME type, so a file mislabelled as an image
-   (or an actual corruption during transfer) is rejected with a 400 rather
-   than silently corrupting the stored BLOB.
+     V3 U9 adds an integrity check: the raw bytes must start with the magic
+     signature of the declared MIME type, so a file mislabelled as an image
+     (or an actual corruption during transfer) is rejected with a 400 rather
+     than silently corrupting the stored BLOB.
     """
     name = (name or "Obraz").strip()[:128] or "Obraz"
     mime = (mime or "").lower()
@@ -458,24 +528,32 @@ def add_placeholder_image(s: Session, name: str, mime: str, data: bytes) -> dict
     # Invalidate any stale thumbnail for this (new) id, if present.
     try:
         from .thumbnails import delete_thumbnail
+
         delete_thumbnail(img.id)
     except Exception:
         pass
     s.commit()
     s.refresh(img)
-    return {"id": img.id, "name": img.name, "mime": img.mime, "size": img.size,
-            "updated_at": img.updated_at.isoformat() if img.updated_at else None}
+    return {
+        "id": img.id,
+        "name": img.name,
+        "mime": img.mime,
+        "size": img.size,
+        "updated_at": img.updated_at.isoformat() if img.updated_at else None,
+    }
 
 
 def list_placeholder_images(s: Session) -> list:
     """All available placeholder images, newest first; marks the global."""
     default_id = get_placeholder_config(s).get("global_default_image_id")
-    imgs = s.query(PlaceholderImageTable).order_by(
-        PlaceholderImageTable.id.desc()).all()
+    imgs = s.query(PlaceholderImageTable).order_by(PlaceholderImageTable.id.desc()).all()
     return [
         {
-            "id": im.id, "name": im.name, "mime": im.mime,
-            "size": im.size, "is_default": im.id == default_id,
+            "id": im.id,
+            "name": im.name,
+            "mime": im.mime,
+            "size": im.size,
+            "is_default": im.id == default_id,
             "updated_at": im.updated_at.isoformat() if im.updated_at else None,
         }
         for im in imgs
@@ -488,8 +566,11 @@ def get_placeholder_image_bytes(s: Session, image_id: int):
     if img is None:
         return None
     return {
-        "id": img.id, "name": img.name, "mime": img.mime,
-        "size": img.size, "data": img.data or b"",
+        "id": img.id,
+        "name": img.name,
+        "mime": img.mime,
+        "size": img.size,
+        "data": img.data or b"",
         "updated_at": img.updated_at.isoformat() if img.updated_at else None,
     }
 
@@ -509,6 +590,7 @@ def delete_placeholder_image(s: Session, image_id: int) -> bool:
     s.commit()
     try:
         from .thumbnails import delete_thumbnail
+
         delete_thumbnail(image_id)
     except Exception:
         pass  # a missing cache file must never break a delete
@@ -618,10 +700,13 @@ def resolve_global_default_placeholder(s: Session, image: dict) -> dict | None:
     if img is None:
         return None
     return {
-         "id": img.id, "name": img.name, "mime": img.mime,
-         "size": img.size, "data": img.data or b"",
-         "updated_at": img.updated_at.isoformat() if img.updated_at else None,
-     }
+        "id": img.id,
+        "name": img.name,
+        "mime": img.mime,
+        "size": img.size,
+        "data": img.data or b"",
+        "updated_at": img.updated_at.isoformat() if img.updated_at else None,
+    }
 
 
 def resolve_background_image(s: Session) -> dict | None:
@@ -638,8 +723,11 @@ def resolve_background_image(s: Session) -> dict | None:
     if img is None:
         return None
     return {
-        "id": img.id, "name": img.name, "mime": img.mime,
-        "size": img.size, "data": img.data or b"",
+        "id": img.id,
+        "name": img.name,
+        "mime": img.mime,
+        "size": img.size,
+        "data": img.data or b"",
         "updated_at": img.updated_at.isoformat() if img.updated_at else None,
     }
 
@@ -692,8 +780,11 @@ def resolve_event_placeholder(s: Session, event_id: int) -> dict | None:
     if img is None:
         return None
     return {
-        "id": img.id, "name": img.name, "mime": img.mime,
-        "size": img.size, "data": img.data or b"",
+        "id": img.id,
+        "name": img.name,
+        "mime": img.mime,
+        "size": img.size,
+        "data": img.data or b"",
     }
 
 

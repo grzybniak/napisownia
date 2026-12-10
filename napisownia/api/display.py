@@ -6,6 +6,7 @@ subscribes to the shared presentation state over WebSocket (/ws/display,
 panel needs.  These are minimal shells: the richer UIs are fleshed out in
 later steps, but they wire end-to-end now.
 """
+
 from __future__ import annotations
 
 import re
@@ -53,51 +54,66 @@ def _apply_prefix(html: str, base: str) -> str:
 
     patterns = [
         # href="/path"  (nav links, icon <link>)
-        (r"href=(['\"])(/[^'\"]*?)(['\"])",
-         lambda m: f"href={m.group(1)}{_join(m.group(2))}{m.group(3)}"),
+        (r"href=(['\"])(/[^'\"]*?)(['\"])", lambda m: f"href={m.group(1)}{_join(m.group(2))}{m.group(3)}"),
         # href = "/path"  (JS assignment, e.g. readerUrl = "/reader")
-        (r"(href\s*=\s*)(['\"])(/[^'\"]+)(['\"])",
-         lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(4)}"),
+        (
+            r"(href\s*=\s*)(['\"])(/[^'\"]+)(['\"])",
+            lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(4)}",
+        ),
         # src="/path"  (JS assignment, both quote styles)
-        (r"\bsrc\s*=\s*(['\"])(/[^'\"]*)(['\"])",
-         lambda m: f"src = {m.group(1)}{_join(m.group(2))}{m.group(3)}"),
+        (r"\bsrc\s*=\s*(['\"])(/[^'\"]*)(['\"])", lambda m: f"src = {m.group(1)}{_join(m.group(2))}{m.group(3)}"),
         # fetch('/path')  /  fetch("/path")
         # also matches: fetch(location.pathname.replace(/[^/]*$/,'') + '/path')
         # The optional prefix covers: string array access, function call + concat
-        (r"fetch\(\s*(?:\[[^]]*\]\s*\+\s*|\([^)]*\)\s*\+\s*)?(['\"])(/[^'\"]*?)(['\"])",
-         lambda m: f"fetch({m.group(1)}{_join(m.group(2))}{m.group(3)}" if m.lastindex >= 3 else m.group(0)),
+        (
+            r"fetch\(\s*(?:\[[^]]*\]\s*\+\s*|\([^)]*\)\s*\+\s*)?(['\"])(/[^'\"]*?)(['\"])",
+            lambda m: f"fetch({m.group(1)}{_join(m.group(2))}{m.group(3)}" if m.lastindex >= 3 else m.group(0),
+        ),
         # fetch(location.pathname.replace(/[^/]*$/,'') + '/path')
         # The regex inside .replace() contains / which breaks [^)]* — handle explicitly
-        (r"fetch\(\s*location\.pathname\.replace\(/\[\^/+\]\*\$\s*,\s*['\"]\w*['\"]\) \s*\+\s*(['\"])(/[^'\"]*?)(['\"])",
-         lambda m: f"fetch(location.pathname.replace(/[^/]*$/,'') + {m.group(1)}{_join(m.group(2))}{m.group(3)}"),
+        (
+            r"fetch\(\s*location\.pathname\.replace\(/\[\^/+\]\*\$\s*,\s*['\"]\w*['\"]\) \s*\+\s*(['\"])(/[^'\"]*?)(['\"])",
+            lambda m: f"fetch(location.pathname.replace(/[^/]*$/,'') + {m.group(1)}{_join(m.group(2))}{m.group(3)}",
+        ),
         # fetch('/api' + path)  /  fetch("/api" + ...)
-        (r"(fetch\s*\(s*)(['\"])([^'\"]+)\1",
-         lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(2)}"),
+        (r"(fetch\s*\(s*)(['\"])([^'\"]+)\1", lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(2)}"),
         # const url = "/api/..."  /  const url='/api/...'
         # (also `url = "/..."`, `next = "/..."`, `readerUrl = "/reader"`)
-        (r"([A-Za-z_$]\w*[^=>\n]*?=\s*)(['\"])(/[^'\"]+)(['\"])",
-         lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(4)}"),
+        (
+            r"([A-Za-z_$]\w*[^=>\n]*?=\s*)(['\"])(/[^'\"]+)(['\"])",
+            lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(4)}",
+        ),
         # prev: "/api/state/prev"  (ACTION_URL object literal, colon syntax)
-        (r"([a-zA-Z_]\w*:\s*)(['\"])(/[^'\"]+)(['\"])",
-         lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(4)}"),
+        (
+            r"([a-zA-Z_]\w*:\s*)(['\"])(/[^'\"]+)(['\"])",
+            lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(4)}",
+        ),
         # WS:  ...'//'+location.host+'/path'  (protocol-prefixed, double slash)
-        (r"(['\"])(//\s*\+\s*location\.host\s*\+\s*['\"][^'\"]*?)\1",
-         lambda m: f"{m.group(1)}//+{_join(m.group(2).strip().lstrip(chr(39)).lstrip(chr(34)).rstrip(chr(39)).rstrip(chr(34)))}{m.group(1)}"),
+        (
+            r"(['\"])(//\s*\+\s*location\.host\s*\+\s*['\"][^'\"]*?)\1",
+            lambda m: (
+                f"{m.group(1)}//+{_join(m.group(2).strip().lstrip(chr(39)).lstrip(chr(34)).rstrip(chr(39)).rstrip(chr(34)))}{m.group(1)}"
+            ),
+        ),
         # WebSocket:  ...location.host+'/path'  (no protocol prefix)
-        (r"location\.host\s*\+\s*(['\"])(/[^'\"]*)(['\"])",
-         lambda m: f"location.host+{m.group(1)}{_join(m.group(2))}{m.group(3)}"),
+        (
+            r"location\.host\s*\+\s*(['\"])(/[^'\"]*)(['\"])",
+            lambda m: f"location.host+{m.group(1)}{_join(m.group(2))}{m.group(3)}",
+        ),
         # redirect:  location.href = '/path'  (also window.location.href)
-        (r"location\.href\s*=\s*(['\"])(/[^'\"]*)(['\"])",
-         lambda m: f"location.href = {m.group(1)}{_join(m.group(2))}{m.group(3)}"),
+        (
+            r"location\.href\s*=\s*(['\"])(/[^'\"]*)(['\"])",
+            lambda m: f"location.href = {m.group(1)}{_join(m.group(2))}{m.group(3)}",
+        ),
         # window.open('/path')
-        (r"window\.open\((['\"])(/[^'\"]*)(['\"])",
-         lambda m: f"window.open({m.group(1)}{_join(m.group(2))}{m.group(3)}"),
+        (
+            r"window\.open\((['\"])(/[^'\"]*)(['\"])",
+            lambda m: f"window.open({m.group(1)}{_join(m.group(2))}{m.group(3)}",
+        ),
         # ternary true branch:  cond ? "/path"
-        (r"(\?\s+)(['\"])(/[^'\"]*?)(['\"])",
-         lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(4)}"),
+        (r"(\?\s+)(['\"])(/[^'\"]*?)(['\"])", lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(4)}"),
         # ternary false branch:  ... : "/path"
-        (r"(\s*:\s+)(['\"])(/[^'\"]*?)(['\"])",
-         lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(4)}"),
+        (r"(\s*:\s+)(['\"])(/[^'\"]*?)(['\"])", lambda m: f"{m.group(1)}{m.group(2)}{_join(m.group(3))}{m.group(4)}"),
     ]
     for pat, fn in patterns:
         html = re.sub(pat, fn, html)
@@ -173,6 +189,7 @@ a.card .ico{font-size:22px}
 <a class="card" href="{{NA_ROOT_URL}}/qrcode"><span class="t"><span class="ico">📱</span>{{home_qrcode}} <span class="path">/qrcode</span></span><span class="d">{{home_qrcode_hint}}</span></a>
 </div>
 </div></body></html>"""
+
 
 @router.get("/", response_class=HTMLResponse)
 def home_page() -> HTMLResponse:
@@ -2604,33 +2621,31 @@ def song_edit_page(song_id: int, request: Request) -> HTMLResponse:
 
     from ..core.config import get_settings
     from ..core.i18n import t
+
     lang = get_settings().lang
     sm = request.app.state.sessionmaker
     with sm() as s:
         from ..services import catalog as ct
+
         row = ct.get_song(s, song_id)
         if row is None:
-            return HTMLResponse(
-                '<h2>' + t(lang, "song_not_found").format(id=song_id) + "</h2>"
-             )
+            return HTMLResponse("<h2>" + t(lang, "song_not_found").format(id=song_id) + "</h2>")
         slides = sorted(row.slides, key=lambda sl: sl.order)
         # Render each slide as a tagged block (same format as the editor),
         # so the textarea round-trips multi-line slides and types.
         full_text = ct.blocks_text(slides)
     defaults = json.dumps(
-         {
-             "link": row.link or "",
-             "title": row.title or "",
-             "author": row.author or "",
-             "key": row.key or "",
-             "tempo": row.tempo or "",
-             "notes": row.notes or "",
-             "slide_count": len(slides),
-             "text": full_text,
-         },
-          ensure_ascii=False
-         )
-    html = _SONG_EDITOR_HTML.replace(
-         "__DEFAULTS__", defaults
-         ).replace("__SONG_ID__", str(song_id))
+        {
+            "link": row.link or "",
+            "title": row.title or "",
+            "author": row.author or "",
+            "key": row.key or "",
+            "tempo": row.tempo or "",
+            "notes": row.notes or "",
+            "slide_count": len(slides),
+            "text": full_text,
+        },
+        ensure_ascii=False,
+    )
+    html = _SONG_EDITOR_HTML.replace("__DEFAULTS__", defaults).replace("__SONG_ID__", str(song_id))
     return _page(html, lang)

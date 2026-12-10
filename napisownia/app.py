@@ -4,6 +4,7 @@ Builds the SQLite schema, instantiates the shared PresentationState service
 bridged to the async Hub, and mounts the REST / WebSocket / view routers.
 Laptop = server + database + source of truth; clients join over local LAN.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -40,8 +41,8 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     # --- shared runtime state ---------------------------------------------
     hub = Hub()
     svc = PresentationService(sessionmaker, emit=None, config=settings)
-    configure(hub, svc)               # realtime routes capture hub + service
-    svc._emit = make_emit()           # apply(old,new) -> hub fan-out
+    configure(hub, svc)  # realtime routes capture hub + service
+    svc._emit = make_emit()  # apply(old,new) -> hub fan-out
 
     # --- app + wiring ------------------------------------------------------
     app = FastAPI(title="Napisownia", version="0.1")
@@ -54,11 +55,11 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     # so the whole app can run behind a proxy on a sub-path (e.g. /napisownia).
     prefix = settings.base_prefix
 
-    app.include_router(control_router, prefix=prefix)       # /api/* (login, state, CRUD)
+    app.include_router(control_router, prefix=prefix)  # /api/* (login, state, CRUD)
     app.include_router(import_export_router, prefix=prefix)  # /api/export/*, /api/import/*, /api/sync
-    app.include_router(qrcode_router, prefix=prefix)       # /qrcode (QR codes page)
-    app.include_router(realtime_router, prefix=prefix)     # /ws/display, /ws/reader
-    app.include_router(display_router, prefix=prefix)      # /, /display, /reader, /control, snapshot
+    app.include_router(qrcode_router, prefix=prefix)  # /qrcode (QR codes page)
+    app.include_router(realtime_router, prefix=prefix)  # /ws/display, /ws/reader
+    app.include_router(display_router, prefix=prefix)  # /, /display, /reader, /control, snapshot
 
     # CORS: lets a second machine's sync UI (different host:port) call the
     # read-only export + login endpoints cross-origin.  Origins come from

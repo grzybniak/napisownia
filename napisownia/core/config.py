@@ -3,6 +3,7 @@
 Loaded from environment variables (with optional .env file support). At runtime
 nothing requires Internet — only local LAN access.
 """
+
 from __future__ import annotations
 
 import os
@@ -14,6 +15,7 @@ def _load_dotenv() -> None:
     """Best-effort .env loader (no external runtime dependency required)."""
     try:
         from dotenv import load_dotenv
+
         load_dotenv()
     except Exception:
         pass
@@ -54,14 +56,14 @@ def _default_wifi_password() -> str:
 
 @dataclass
 class Settings:
-    password: str = "admin"          # CONTROL panel password
+    password: str = "admin"  # CONTROL panel password
     db_path: str = "./data/napisownia.db"
     host: str = "0.0.0.0"
     port: int = 8000
     session_secret: str = field(default="")
     session_ttl_seconds: int = 12 * 3600
-    title: str = "Napisownia"   # title shown on display/reader screens
-    max_slide_warning_chars: int = 220   # soft warning threshold in the editor
+    title: str = "Napisownia"  # title shown on display/reader screens
+    max_slide_warning_chars: int = 220  # soft warning threshold in the editor
     # UI language: "pl" (Polish, default) or "en" (English).
     lang: str = "pl"
     # URL of the /display page; shown as a scannable QR code in /control.
@@ -89,8 +91,8 @@ class Settings:
         port = int(os.environ.get("NAPISOWNIA_PORT", "8000"))
         pw = os.environ.get("NAPISOWNIA_PASSWORD", "admin")
         if pw == "admin":
-             # warn once so the operator remembers to change it
-             pass
+            # warn once so the operator remembers to change it
+            pass
         lang = os.environ.get("NAPISOWNIA_LANG", "pl").strip().lower()
         if lang not in ("pl", "en"):
             lang = "pl"

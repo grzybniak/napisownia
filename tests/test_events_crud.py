@@ -23,8 +23,7 @@ def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=JSON, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), dict(resp.headers), resp.read().decode()
@@ -42,7 +41,7 @@ def test_events_crud_lifecycle_and_cascade(live_server):
     base = "http://127.0.0.1:%d" % port
 
     # --- gated writes require the login cookie -----------------------------
-    jar_denied = http.cookiejar.CookieJar()   # no login -> 401
+    jar_denied = http.cookiejar.CookieJar()  # no login -> 401
     jar = http.cookiejar.CookieJar()
 
     def call(method, path, payload=None, use_jar=True):
@@ -56,7 +55,7 @@ def test_events_crud_lifecycle_and_cascade(live_server):
             return code, {}
 
     def call_raw(method, path, payload=None, use_jar=True):
-         # plain-text endpoints (the print list): return the body untouched
+        # plain-text endpoints (the print list): return the body untouched
         j = jar if use_jar else jar_denied
         code, _hdr, raw = _http(method, base + path, payload, j)
         return code, raw
@@ -80,20 +79,17 @@ def test_events_crud_lifecycle_and_cascade(live_server):
     b_id = song["id"]
 
     # 3) make an event
-    code, ev = call("POST", "/api/events",
-                     {"name": "Msza", "date": "16.09", "description": ""})
+    code, ev = call("POST", "/api/events", {"name": "Msza", "date": "16.09", "description": ""})
     assert code == 200 and ev.get("id"), (code, ev)
     event_id = ev["id"]
 
     # 4) add two songs to the event
     for sid in (a_id, b_id):
-        code, resp = call("POST", "/api/events/%d/songs" % event_id,
-                           {"song_id": sid})
+        code, resp = call("POST", "/api/events/%d/songs" % event_id, {"song_id": sid})
         assert code == 200, (code, resp)
 
     # 5) G2.1 — partial update: rename + date only, description untouched
-    code, upd = call("PUT", "/api/events/%d" % event_id,
-                       {"name": "Msza II", "date": "01.10"})
+    code, upd = call("PUT", "/api/events/%d" % event_id, {"name": "Msza II", "date": "01.10"})
     assert code == 200
     assert upd.get("name") == "Msza II", upd
     assert upd.get("date") == "01.10", upd
@@ -107,21 +103,18 @@ def test_events_crud_lifecycle_and_cascade(live_server):
     assert code == 404, f"update of missing event returned {code}"
 
     # 6) G2.3 — remove song A from the event (B stays)
-    code, resp = call("DELETE",
-                       "/api/events/%d/songs/%d" % (event_id, a_id))
+    code, resp = call("DELETE", "/api/events/%d/songs/%d" % (event_id, a_id))
     assert code == 200 and resp.get("ok") is True, (code, resp)
     # removing a song that isn't in the event -> 404
-    code, _ = call("DELETE",
-                     "/api/events/%d/songs/%d" % (event_id, a_id))
+    code, _ = call("DELETE", "/api/events/%d/songs/%d" % (event_id, a_id))
     assert code == 404, f"second removal returned {code}"
     # the print/list view must now show only B
     code, body = call_raw("GET", "/api/events/%d/print" % event_id)
     assert code == 200, code
-     # only B remains in the event's numbered list (A removed).  Note: the
-     # upper-cased event title ("MSZA II") contains the letter 'A', so we must
-     # inspect the numbered rows, not substring-scan the whole body.
-    numbered = [ln for ln in body.splitlines()
-                 if ln.strip()[:1].isdigit() and ". " in ln]
+    # only B remains in the event's numbered list (A removed).  Note: the
+    # upper-cased event title ("MSZA II") contains the letter 'A', so we must
+    # inspect the numbered rows, not substring-scan the whole body.
+    numbered = [ln for ln in body.splitlines() if ln.strip()[:1].isdigit() and ". " in ln]
     assert len(numbered) == 1, numbered
     assert "B" in numbered[0] and "A" not in numbered[0], numbered
 
@@ -137,6 +130,7 @@ def test_events_crud_lifecycle_and_cascade(live_server):
 
     # 8) cascade verified at the ORM level: no event_songs rows remain
     from napisownia.core.db import EventSongTable
+
     with app.state.sessionmaker() as s:
         remaining = s.query(EventSongTable).filter_by(event_id=event_id).all()
     assert remaining == [], "event links were not cascaded on delete"

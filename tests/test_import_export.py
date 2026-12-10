@@ -10,6 +10,7 @@ Covers the user's rules:
   * playlists resolve their songs by title against the library
   * placeholders round-trip as base64 + global default + stub colour
 """
+
 from __future__ import annotations
 
 import base64
@@ -19,8 +20,8 @@ import pytest
 
 # PNG 1x1 (smallest valid) so the signature check in add_placeholder passes.
 _PNG = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwA"
-    "AAAEAY2D1KQAAAAFASUVORK5CYII=")
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAAAAEAY2D1KQAAAAFASUVORK5CYII="
+)
 
 
 class _Req:
@@ -32,6 +33,7 @@ class _Req:
 def req():
     os.environ["NAPISOWNIA_DB_PATH"] = ":memory:"
     from napisownia.app import build_app
+
     app = build_app()
     return _Req(app.state.sessionmaker)
 
@@ -39,6 +41,7 @@ def req():
 # --- SONGS -----------------------------------------------------------------
 def test_songs_export_empty(req):
     from napisownia.api import import_export as ie
+
     out = ie.export_songs(req)
     assert out["count"] == 0 and out["songs"] == []
 
@@ -46,20 +49,26 @@ def test_songs_export_empty(req):
 def test_songs_import_new_and_overwrite(req):
     from napisownia.api import import_export as ie
 
-    payload = {"songs": [
-        {"title": "A", "author": "x", "slides": [{"text": "v1", "type": "verse"},
-                                                 {"text": "r1", "type": "chorus"}]},
-        {"title": "B", "slides": [{"text": "b1", "type": "verse"}]},
-    ]}
+    payload = {
+        "songs": [
+            {
+                "title": "A",
+                "author": "x",
+                "slides": [{"text": "v1", "type": "verse"}, {"text": "r1", "type": "chorus"}],
+            },
+            {"title": "B", "slides": [{"text": "b1", "type": "verse"}]},
+        ]
+    }
     r = ie.import_songs(req, payload)
     assert r["added"] == 2 and r["updated"] == 0
 
     # second import with the SAME titles => overwrite, no new rows
-    payload2 = {"songs": [
-        {"title": "A", "author": "changed", "notes": "now",
-         "slides": [{"text": "ONLY", "type": "verse"}]},
-        {"title": "B", "slides": [{"text": "b1", "type": "verse"}]},
-    ]}
+    payload2 = {
+        "songs": [
+            {"title": "A", "author": "changed", "notes": "now", "slides": [{"text": "ONLY", "type": "verse"}]},
+            {"title": "B", "slides": [{"text": "b1", "type": "verse"}]},
+        ]
+    }
     r2 = ie.import_songs(req, payload2)
     assert r2["added"] == 0 and r2["updated"] == 2
 
@@ -72,6 +81,7 @@ def test_songs_import_new_and_overwrite(req):
 
 def test_songs_import_skips_blank_title(req):
     from napisownia.api import import_export as ie
+
     r = ie.import_songs(req, {"songs": [{"title": "  "}, {"title": "C"}]})
     assert r["skipped"] == 1 and r["added"] == 1
 
@@ -81,6 +91,7 @@ def test_songs_payload_validation(req):
     from fastapi import HTTPException
 
     from napisownia.api import import_export as ie
+
     with _p.raises(HTTPException) as ei:
         ie.import_songs(req, {"wrong": 1})
     assert ei.value.status_code == 400
@@ -89,17 +100,33 @@ def test_songs_payload_validation(req):
 # --- PLAYLISTS -------------------------------------------------------------
 def test_playlists_resolve_by_title(req):
     from napisownia.api import import_export as ie
+
     # library first
-    ie.import_songs(req, {"songs": [
-        {"title": "Song One", "slides": [{"text": "x", "type": "verse"}]},
-        {"title": "Song Two", "slides": [{"text": "y", "type": "chorus"}]},
-    ]})
-    r = ie.import_playlists(req, {"events": [
-        {"name": "Msza", "date": "2026-01-01",
-         "songs": [{"title": "Song One", "order": 0},
-                   {"title": "Song Two", "order": 1},
-                   {"title": "Missing Song", "order": 2}]},
-    ]})
+    ie.import_songs(
+        req,
+        {
+            "songs": [
+                {"title": "Song One", "slides": [{"text": "x", "type": "verse"}]},
+                {"title": "Song Two", "slides": [{"text": "y", "type": "chorus"}]},
+            ]
+        },
+    )
+    r = ie.import_playlists(
+        req,
+        {
+            "events": [
+                {
+                    "name": "Msza",
+                    "date": "2026-01-01",
+                    "songs": [
+                        {"title": "Song One", "order": 0},
+                        {"title": "Song Two", "order": 1},
+                        {"title": "Missing Song", "order": 2},
+                    ],
+                },
+            ]
+        },
+    )
     assert r["added"] == 1
     assert r["songs_linked"] == 2  # the missing one is not linked
     assert "Missing Song" in r["missing_songs"]
@@ -112,13 +139,11 @@ def test_playlists_resolve_by_title(req):
 
 def test_playlists_overwrite(req):
     from napisownia.api import import_export as ie
-    ie.import_songs(req, {"songs": [
-        {"title": "A"}, {"title": "B"}, {"title": "C"}]})
-    ie.import_playlists(req, {"events": [
-        {"name": "E", "songs": [{"title": "A"}, {"title": "B"}]}]})
+
+    ie.import_songs(req, {"songs": [{"title": "A"}, {"title": "B"}, {"title": "C"}]})
+    ie.import_playlists(req, {"events": [{"name": "E", "songs": [{"title": "A"}, {"title": "B"}]}]})
     # overwrite the same event with a different song list
-    ie.import_playlists(req, {"events": [
-        {"name": "E", "songs": [{"title": "C"}, {"title": "A"}]}]})
+    ie.import_playlists(req, {"events": [{"name": "E", "songs": [{"title": "C"}, {"title": "A"}]}]})
     out = ie.export_playlists(req)["events"]
     ev = next(e for e in out if e["name"] == "E")
     assert [s["title"] for s in ev["songs"]] == ["C", "A"]  # replaced, not merged
@@ -126,12 +151,18 @@ def test_playlists_overwrite(req):
 
 def test_playlists_export_by_name(req):
     from napisownia.api import import_export as ie
+
     ie.import_songs(req, {"songs": [{"title": "A"}, {"title": "B"}]})
-    ie.import_playlists(req, {"events": [
-        {"name": "Msza", "songs": [{"title": "A"}]},
-        {"name": "Niedziela", "songs": [{"title": "B"}]},
-        {"name": "Adwent", "songs": [{"title": "A"}, {"title": "B"}]},
-    ]})
+    ie.import_playlists(
+        req,
+        {
+            "events": [
+                {"name": "Msza", "songs": [{"title": "A"}]},
+                {"name": "Niedziela", "songs": [{"title": "B"}]},
+                {"name": "Adwent", "songs": [{"title": "A"}, {"title": "B"}]},
+            ]
+        },
+    )
     # no name => all three
     assert ie.export_playlists(req)["count"] == 3
     # one name => exactly that playlist, songs resolved
@@ -151,21 +182,26 @@ def test_playlists_export_by_name(req):
 
 def test_playlists_options_empty(req):
     from napisownia.api import import_export as ie
+
     assert ie.playlist_options(req)["names"] == []
 
 
 # --- PLACEHOLDERS ----------------------------------------------------------
 def test_placeholders_roundtrip(req):
     from napisownia.api import import_export as ie
+
     b64 = base64.b64encode(_PNG).decode("ascii")
-    r = ie.import_placeholders(req, {
-        "images": [{"name": "Zaślepka 1", "mime": "image/png",
-                    "size": len(_PNG), "data_b64": b64},
-                   {"name": "Zaślepka 2", "mime": "image/png",
-                    "size": len(_PNG), "data_b64": b64}],
-        "global_default_name": "Zaślepka 1",
-        "stub_color": "#123456",
-    })
+    r = ie.import_placeholders(
+        req,
+        {
+            "images": [
+                {"name": "Zaślepka 1", "mime": "image/png", "size": len(_PNG), "data_b64": b64},
+                {"name": "Zaślepka 2", "mime": "image/png", "size": len(_PNG), "data_b64": b64},
+            ],
+            "global_default_name": "Zaślepka 1",
+            "stub_color": "#123456",
+        },
+    )
     assert r["added"] == 2 and r["global_default"] == "Zaślepka 1"
 
     out = ie.export_placeholders(req)
@@ -177,9 +213,9 @@ def test_placeholders_roundtrip(req):
 
     # overwrite by name => bytes replaced, count unchanged
     big = base64.b64encode(b"\x89PNG\r\n" + b"0" * 32).decode("ascii")
-    r2 = ie.import_placeholders(req, {"images": [
-        {"name": "Zaślepka 1", "mime": "image/png",
-         "size": 38, "data_b64": big}]})
+    r2 = ie.import_placeholders(
+        req, {"images": [{"name": "Zaślepka 1", "mime": "image/png", "size": 38, "data_b64": big}]}
+    )
     assert r2["updated"] == 1
     assert ie.export_placeholders(req)["count"] == 2  # nothing deleted
 
@@ -189,23 +225,28 @@ def test_placeholders_import_persists_without_global_default(req):
     # import carrying images but NO global_default_name silently rolled back
     # every image write (export returned 0).
     from napisownia.api import import_export as ie
+
     b64 = base64.b64encode(_PNG).decode("ascii")
-    r = ie.import_placeholders(req, {
-        "images": [{"name": "Only", "mime": "image/png",
-                    "size": len(_PNG), "data_b64": b64}]})
+    r = ie.import_placeholders(
+        req, {"images": [{"name": "Only", "mime": "image/png", "size": len(_PNG), "data_b64": b64}]}
+    )
     assert r["added"] == 1 and r["global_default"] is None
     assert ie.export_placeholders(req)["count"] == 1
 
 
 def test_placeholders_malformed_b64_skips_not_500(req):
     from napisownia.api import import_export as ie
+
     good = base64.b64encode(_PNG).decode("ascii")
-    r = ie.import_placeholders(req, {
-        "images": [
-            {"name": "OK", "mime": "image/png", "data_b64": good},
-            {"name": "Złe B64", "mime": "image/png",
-             "data_b64": "not-valid-b64!!!$$$"},
-        ]})
+    r = ie.import_placeholders(
+        req,
+        {
+            "images": [
+                {"name": "OK", "mime": "image/png", "data_b64": good},
+                {"name": "Złe B64", "mime": "image/png", "data_b64": "not-valid-b64!!!$$$"},
+            ]
+        },
+    )
     # one good row added, the malformed one skipped — no exception, no 500
     assert r["added"] == 1 and r["skipped"] == 1
     out = ie.export_placeholders(req)
@@ -218,6 +259,7 @@ def test_placeholders_payload_validation(req):
     from fastapi import HTTPException
 
     from napisownia.api import import_export as ie
+
     with _p.raises(HTTPException) as ei:
         ie.import_placeholders(req, {"bad": 1})
     assert ei.value.status_code == 400
@@ -228,9 +270,15 @@ def test_routes_registered():
     from test_app_smoke import _all_paths
 
     from napisownia.app import build_app
+
     paths = _all_paths(build_app())
-    for p in ("/api/export/songs", "/api/import/songs",
-              "/api/export/playlists", "/api/import/playlists",
-              "/api/export/placeholders", "/api/import/placeholders"):
+    for p in (
+        "/api/export/songs",
+        "/api/import/songs",
+        "/api/export/playlists",
+        "/api/import/playlists",
+        "/api/export/placeholders",
+        "/api/import/placeholders",
+    ):
         assert p in paths, f"missing {p}"
     assert "/api/playlists/options" in paths

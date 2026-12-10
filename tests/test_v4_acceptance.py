@@ -26,6 +26,7 @@ Bullets:
   17 API errors are visible (no false confirm)
   18 the app upgrades a pre-V4 DB without losing existing data
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -38,14 +39,13 @@ JSON = {"content-type": "application/json"}
 
 # ── shared helpers (mirror test_v3_u11_chooser_flow) ─────────────────────────
 
+
 def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=JSON, method=method)
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar)) if jar is not None else None
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar)) if jar is not None else None
     try:
-        resp = opener.open(req, timeout=5) if jar is not None \
-            else urllib.request.urlopen(req, timeout=5)
+        resp = opener.open(req, timeout=5) if jar is not None else urllib.request.urlopen(req, timeout=5)
         return resp.getcode(), resp.read().decode()
     except urllib.error.HTTPError as e:
         return e.code, (e.read().decode() or "")
@@ -53,38 +53,48 @@ def _http(method, url, payload=None, jar=None):
 
 def _login_jar(base):
     jar = http.cookiejar.CookieJar()
-    code, raw = _http("POST", base + "/api/auth/login",
-                       {"password": "admin"}, jar=jar)
+    code, raw = _http("POST", base + "/api/auth/login", {"password": "admin"}, jar=jar)
     assert code == 200, (code, raw)
     return jar
 
 
-def _make_song(base, jar, title, author="", link="", lyricist="",
-               performer="", key="", tempo="", notes="", slides=None):
+def _make_song(
+    base, jar, title, author="", link="", lyricist="", performer="", key="", tempo="", notes="", slides=None
+):
     """Create a song (optionally with slides) and return its id."""
-    code, raw = _http("POST", base + "/api/songs",
-                       {"title": title, "author": author, "link": link,
-                        "lyricist": lyricist, "performer": performer,
-                        "key": key, "tempo": tempo, "notes": notes}, jar=jar)
+    code, raw = _http(
+        "POST",
+        base + "/api/songs",
+        {
+            "title": title,
+            "author": author,
+            "link": link,
+            "lyricist": lyricist,
+            "performer": performer,
+            "key": key,
+            "tempo": tempo,
+            "notes": notes,
+        },
+        jar=jar,
+    )
     assert code == 200, (code, raw)
     sid = json.loads(raw)["id"]
-    for text, stype in (slides or []):
-        c, r = _http("POST", base + "/api/songs/%d/slides" % sid,
-                     {"text": text, "type": stype}, jar=jar)
+    for text, stype in slides or []:
+        c, r = _http("POST", base + "/api/songs/%d/slides" % sid, {"text": text, "type": stype}, jar=jar)
         assert c == 200, (c, r)
     return sid
 
 
 def _make_event(base, jar, name, date="2026-09-19"):
-    code, raw = _http("POST", base + "/api/events",
-                       {"name": name, "date": date}, jar=jar)
+    code, raw = _http("POST", base + "/api/events", {"name": name, "date": date}, jar=jar)
     assert code == 200, (code, raw)
     return json.loads(raw)["id"]
 
 
 def _add_song(base, jar, eid, song_id, override=""):
-    code, raw = _http("POST", base + "/api/events/%d/songs" % eid,
-                       {"song_id": song_id, "title_override": override}, jar=jar)
+    code, raw = _http(
+        "POST", base + "/api/events/%d/songs" % eid, {"song_id": song_id, "title_override": override}, jar=jar
+    )
     assert code == 200, (code, raw)
     return json.loads(raw)
 
@@ -124,8 +134,7 @@ def _snapshot_keys(base, jar=None):
 def _state_select(base, jar, song_id, event_id):
     """POST /api/state/select — the ▶ (choose) action that starts a song from
     its first slide (spec §12 / DoD #8)."""
-    return _state(base, jar, "/api/state/select",
-                  {"song_id": song_id, "event_id": event_id})
+    return _state(base, jar, "/api/state/select", {"song_id": song_id, "event_id": event_id})
 
 
 def _seed_song(base, jar, title, slides=None, **meta):
@@ -144,28 +153,23 @@ def test_v4_01_playlist_create_rename_delete(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = _login_jar(base)
 
-    code, raw = _http("POST", base + "/api/events",
-                       {"name": "Msza", "date": "2026-11-01"}, jar=jar)
+    code, raw = _http("POST", base + "/api/events", {"name": "Msza", "date": "2026-11-01"}, jar=jar)
     assert code in (200, 201), (code, raw)
     eid = json.loads(raw)["id"]
 
     code, events = _http("GET", base + "/api/events", jar=jar)
     assert code == 200
-    assert any(e["id"] == eid and e["name"] == "Msza" for e in json.loads(events)), \
-        "created list not present"
+    assert any(e["id"] == eid and e["name"] == "Msza" for e in json.loads(events)), "created list not present"
 
-    code, raw = _http("PUT", base + "/api/events/%d" % eid,
-                       {"name": "Święta"}, jar=jar)
+    code, raw = _http("PUT", base + "/api/events/%d" % eid, {"name": "Święta"}, jar=jar)
     assert code == 200, (code, raw)
     code, events = _http("GET", base + "/api/events", jar=jar)
-    assert any(e["id"] == eid and e["name"] == "Święta"
-               for e in json.loads(events)), "rename did not persist"
+    assert any(e["id"] == eid and e["name"] == "Święta" for e in json.loads(events)), "rename did not persist"
 
     code, raw = _http("DELETE", base + "/api/events/%d" % eid, jar=jar)
     assert code == 200, (code, raw)
     code, events = _http("GET", base + "/api/events", jar=jar)
-    assert not any(e["id"] == eid for e in json.loads(events)), \
-        "deleted list still present"
+    assert not any(e["id"] == eid for e in json.loads(events)), "deleted list still present"
 
 
 # ── scenario 2: selected list shows only its assigned positions ──────────────
@@ -190,8 +194,7 @@ def test_v4_02_selected_list_shows_only_its_songs(live_server):
     got = {r["song_id"] for r in rows}
     assert got == {s1, s2}, f"list must show exactly its 2 songs, got {got}"
     assert s3 not in got, "unassigned song leaked into the list"
-    assert [r["song_id"] for r in rows] == [s1, s2], \
-        "occurrences must stay in assignment order"
+    assert [r["song_id"] for r in rows] == [s1, s2], "occurrences must stay in assignment order"
 
 
 # ── scenario 3: two lists may share the same songs in different order ───────
@@ -241,11 +244,11 @@ def test_v4_04_same_song_multiple_times_in_list(live_server):
     _add_song(base, jar, eid, s)
 
     rows = _list_event_songs(base, jar, eid)
-    assert [r["song_id"] for r in rows] == [s, s, s], \
+    assert [r["song_id"] for r in rows] == [s, s, s], (
         f"the same song should appear 3 times, got {[(r['song_id']) for r in rows]}"
+    )
     # each occurrence has its own position key (1,2,3) so each can be removed
-    assert sorted(r["link_id"] for r in rows) == [1, 2, 3], \
-        f"occurrences need distinct position keys: {rows}"
+    assert sorted(r["link_id"] for r in rows) == [1, 2, 3], f"occurrences need distinct position keys: {rows}"
 
 
 # ── scenario 5: removing one occurrence keeps the others + the catalog song ─
@@ -263,18 +266,16 @@ def test_v4_05_remove_one_occurrence_keeps_others_and_catalog(live_server):
     _add_song(base, jar, eid, s)
 
     # remove the first occurrence by its per-occurrence position key
-    code, raw = _http("DELETE",
-                       base + "/api/events/%d/songs/pos/%d" % (eid, occ1["link_id"]),
-                       jar=jar)
+    code, raw = _http("DELETE", base + "/api/events/%d/songs/pos/%d" % (eid, occ1["link_id"]), jar=jar)
     assert code == 200, (code, raw)
 
     rows = _list_event_songs(base, jar, eid)
-    assert [r["song_id"] for r in rows] == [s, s], \
+    assert [r["song_id"] for r in rows] == [s, s], (
         f"two occurrences should remain, got {[(r['song_id']) for r in rows]}"
+    )
     # the catalog song itself must survive the per-list removal
     code, cat = _http("GET", base + "/api/songs", jar=jar)
-    assert any(x["id"] == s for x in json.loads(cat)), \
-        "removing a list occurrence must not delete the catalog song"
+    assert any(x["id"] == s for x in json.loads(cat)), "removing a list occurrence must not delete the catalog song"
 
 
 # ── scenario 6: reordering affects only the current list ─────────────────────
@@ -296,9 +297,12 @@ def test_v4_06_reorder_current_list_only(live_server):
             _add_song(base, jar, eid, sid)
 
     # reverse the order in list A only
-    _http("PUT", base + "/api/events/%d/songs" % eA,
-          {"orders": [{"song_id": sid, "order": i + 1}
-                      for i, sid in enumerate((s3, s2, s1))]}, jar=jar)
+    _http(
+        "PUT",
+        base + "/api/events/%d/songs" % eA,
+        {"orders": [{"song_id": sid, "order": i + 1} for i, sid in enumerate((s3, s2, s1))]},
+        jar=jar,
+    )
 
     gotA = [r["song_id"] for r in _list_event_songs(base, jar, eA)]
     gotB = [r["song_id"] for r in _list_event_songs(base, jar, eB)]
@@ -314,23 +318,25 @@ def test_v4_07_preview_row_click_does_not_change_projection(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = _login_jar(base)
 
-    s = _seed_song(base, jar, "Podglad",
-                   slides=[("a", "verse"), ("b", "verse"), ("c", "chorus")])
+    s = _seed_song(base, jar, "Podglad", slides=[("a", "verse"), ("b", "verse"), ("c", "chorus")])
     eid = _make_event(base, jar, "L")
     _add_song(base, jar, eid, s)
 
     # activate the song at its first slide
     snap = _state_select(base, jar, s, eid)
-    assert snap["song_id"] == s and snap["slide_index"] == 0, \
+    assert snap["song_id"] == s and snap["slide_index"] == 0, (
         f"select must start at slide 0: {snap['song_id']} {snap['slide_index']}"
+    )
 
     # previewing a later slide (the /display client only draws the current
     # frame — it has NO write endpoint) must leave the projection unchanged
     frame = _snapshot_keys(base, jar)
-    assert frame["song_id"] == s and frame["slide_index"] == 0, \
+    assert frame["song_id"] == s and frame["slide_index"] == 0, (
         f"preview must not mutate the frame: {frame['song_id']} {frame['slide_index']}"
-    assert (frame.get("current_slide") or {}).get("text") == "a", \
+    )
+    assert (frame.get("current_slide") or {}).get("text") == "a", (
         f"current slide must still be the first: {frame.get('current_slide')}"
+    )
 
 
 # ── scenario 8: ▶ (select) makes the song active from its first slide ───────
@@ -341,17 +347,16 @@ def test_v4_08_select_starts_at_first_slide(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = _login_jar(base)
 
-    s = _seed_song(base, jar, "Wybrana",
-                    slides=[("s0", "verse"), ("s1", "chorus"), ("s2", "verse")])
+    s = _seed_song(base, jar, "Wybrana", slides=[("s0", "verse"), ("s1", "chorus"), ("s2", "verse")])
     eid = _make_event(base, jar, "L")
 
     snap = _state_select(base, jar, s, eid)
     assert snap["song_id"] == s, f"active song must be {s}: {snap['song_id']}"
-    assert snap["slide_index"] == 0, \
-        f"select must start at slide 0, got {snap['slide_index']}"
+    assert snap["slide_index"] == 0, f"select must start at slide 0, got {snap['slide_index']}"
     assert snap["slide_count"] == 3, f"song has 3 slides: {snap['slide_count']}"
-    assert (snap.get("current_slide") or {}).get("text") == "s0", \
+    assert (snap.get("current_slide") or {}).get("text") == "s0", (
         f"first slide must show s0: {snap.get('current_slide')}"
+    )
 
 
 # ── scenario 9: title + slide counter are visible in the preview payload ────
@@ -362,15 +367,13 @@ def test_v4_09_title_and_counter_visible_in_preview(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = _login_jar(base)
 
-    s = _seed_song(base, jar, "Tytuł Widoczny",
-                    slides=[("o1", "verse"), ("o2", "chorus")])
+    s = _seed_song(base, jar, "Tytuł Widoczny", slides=[("o1", "verse"), ("o2", "chorus")])
     eid = _make_event(base, jar, "L")
 
     snap = _state_select(base, jar, s, eid)
     # the payload the /display and /reader clients paint from must carry the
     # human-facing title and the position/total counter
-    assert snap.get("song_title") == "Tytuł Widoczny", \
-        f"payload must expose the title: {snap.get('song_title')}"
+    assert snap.get("song_title") == "Tytuł Widoczny", f"payload must expose the title: {snap.get('song_title')}"
     assert snap.get("slide_count") == 2, f"payload must expose the total: {snap}"
     assert snap.get("slide_index") == 0, f"payload must expose the position: {snap}"
 
@@ -383,8 +386,7 @@ def test_v4_10_arrows_change_slide(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = _login_jar(base)
 
-    s = _seed_song(base, jar, "Strzałki",
-                    slides=[("o1", "verse"), ("o2", "chorus"), ("o3", "verse")])
+    s = _seed_song(base, jar, "Strzałki", slides=[("o1", "verse"), ("o2", "chorus"), ("o3", "verse")])
     eid = _make_event(base, jar, "L")
     _state_select(base, jar, s, eid)
 
@@ -393,11 +395,11 @@ def test_v4_10_arrows_change_slide(live_server):
     assert snap["slide_index"] == 0, f"at slide 0, ← is a no-op: {snap['slide_index']}"
     snap = _state(base, jar, "/api/state/next")
     assert snap["slide_index"] == 1, f"→ must advance to slide 1: {snap['slide_index']}"
-    assert (snap.get("current_slide") or {}).get("text") == "o2", \
-        f"current must be o2: {snap.get('current_slide')}"
+    assert (snap.get("current_slide") or {}).get("text") == "o2", f"current must be o2: {snap.get('current_slide')}"
     snap = _state(base, jar, "/api/state/prev")
-    assert snap["slide_index"] == 0 and (snap.get("current_slide") or {}).get("text") == "o1", \
+    assert snap["slide_index"] == 0 and (snap.get("current_slide") or {}).get("text") == "o1", (
         f"← must return to o1: {snap['slide_index']} {snap.get('current_slide')}"
+    )
 
 
 # ── scenario 11: [ = first slide, ] = last slide ─────────────────────────────
@@ -408,12 +410,10 @@ def test_v4_11_first_last_jump(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = _login_jar(base)
 
-    s = _seed_song(base, jar, "Skok",
-                    slides=[("o1", "verse"), ("o2", "chorus"),
-                             ("o3", "verse"), ("o4", "chorus")])
+    s = _seed_song(base, jar, "Skok", slides=[("o1", "verse"), ("o2", "chorus"), ("o3", "verse"), ("o4", "chorus")])
     eid = _make_event(base, jar, "L")
     _state_select(base, jar, s, eid)
-    _state(base, jar, "/api/state/next")   # move off the first slide first
+    _state(base, jar, "/api/state/next")  # move off the first slide first
     assert _state(base, jar, "/api/state/next")["slide_index"] == 2
 
     snap = _state(base, jar, "/api/state/first")
@@ -433,11 +433,10 @@ def test_v4_12_space_is_cover_not_next(live_server):
     base = "http://127.0.0.1:%d" % port
     jar = _login_jar(base)
 
-    s = _seed_song(base, jar, "Spacja",
-                    slides=[("o1", "verse"), ("o2", "chorus")])
+    s = _seed_song(base, jar, "Spacja", slides=[("o1", "verse"), ("o2", "chorus")])
     eid = _make_event(base, jar, "L")
     _state_select(base, jar, s, eid)
-    _state(base, jar, "/api/state/next")   # active slide is now o2 (index 1)
+    _state(base, jar, "/api/state/next")  # active slide is now o2 (index 1)
 
     # Space toggles the cover, and must NOT advance the slide
     before = _snapshot_keys(base, jar)["slide_index"]
@@ -445,14 +444,12 @@ def test_v4_12_space_is_cover_not_next(live_server):
 
     snap = _state(base, jar, "/api/state/cover")
     assert snap["cover_enabled"] is True, f"cover must be on: {snap.get('cover_enabled')}"
-    assert snap["slide_index"] == before, \
-        f"Space must not change the slide: {snap['slide_index']} != {before}"
+    assert snap["slide_index"] == before, f"Space must not change the slide: {snap['slide_index']} != {before}"
 
     # again -> cover off, still the same slide
     snap = _state(base, jar, "/api/state/cover")
     assert snap["cover_enabled"] is False, f"cover must toggle back off: {snap}"
-    assert snap["slide_index"] == before, \
-        f"cover toggle must leave the slide untouched: {snap['slide_index']}"
+    assert snap["slide_index"] == before, f"cover toggle must leave the slide untouched: {snap['slide_index']}"
 
 
 # ── scenario 13: shortcuts do not fire while typing in a form field ──────────
@@ -491,8 +488,9 @@ def test_v4_15_link_shown_and_clickable(live_server):
     html = _control_html(base)
     # the link field is rendered as a real clickable <a href=…> (not a plain
     # text span) whenever the song carries a non-empty link.
-    assert "createElement('a')" in html and "a.href" in html, \
+    assert "createElement('a')" in html and "a.href" in html, (
         "link must be rendered as a clickable <a> (a.href) in the served HTML"
+    )
 
 
 # ── scenario 16: preview + print do not change the projection ───────────────
@@ -514,8 +512,9 @@ def test_v4_16_preview_and_print_do_not_change_projection(live_server):
     assert "Druck" in print_raw, f"print preview must contain the song: {print_raw[:60]}"
 
     frame = _snapshot_keys(base, jar)
-    assert frame["song_id"] == s and frame["slide_index"] == 0, \
+    assert frame["song_id"] == s and frame["slide_index"] == 0, (
         f"preview + print must leave the projection intact: {frame['song_id']} {frame['slide_index']}"
+    )
     assert (frame.get("current_slide") or {}).get("text") == "o1"
 
 
@@ -535,5 +534,4 @@ def test_v4_17_api_errors_are_visible(live_server):
 
 
 def _state_err(base, jar):
-    return _http("POST", base + "/api/state/select",
-                 {"song_id": 999999, "event_id": 1}, jar=jar)
+    return _http("POST", base + "/api/state/select", {"song_id": 999999, "event_id": 1}, jar=jar)

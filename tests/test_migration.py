@@ -23,13 +23,15 @@ def _make_stale_db(path: str) -> None:
         os.remove(path)
     eng = create_engine("sqlite:///" + path, connect_args={"check_same_thread": False})
     with eng.begin() as c:
-        c.execute(text(
-            "CREATE TABLE presentation_state ("
-            " id INTEGER NOT NULL, event_id INTEGER, song_id INTEGER, "
-            "slide_index INTEGER NOT NULL DEFAULT 0, "
-            "cover_enabled INTEGER NOT NULL DEFAULT 0, "
-            "active_profile_id INTEGER)"
-        ))
+        c.execute(
+            text(
+                "CREATE TABLE presentation_state ("
+                " id INTEGER NOT NULL, event_id INTEGER, song_id INTEGER, "
+                "slide_index INTEGER NOT NULL DEFAULT 0, "
+                "cover_enabled INTEGER NOT NULL DEFAULT 0, "
+                "active_profile_id INTEGER)"
+            )
+        )
         # one pre-existing row, id must stay 1 (the single-row invariant)
         c.execute(text("INSERT INTO presentation_state (id, song_id, slide_index) VALUES (1, 5, 2)"))
     eng.dispose()
@@ -62,9 +64,10 @@ def test_migration_preserves_row_and_loads_service(tmp_path):
     init_db(db)
 
     from napisownia.services.presentation import PresentationService
-    svc = PresentationService(init_db(db), emit=None)   # this was the crash line
+
+    svc = PresentationService(init_db(db), emit=None)  # this was the crash line
     st = svc.get_state()
-    assert st.song_id == 5        # pre-existing row kept
+    assert st.song_id == 5  # pre-existing row kept
     assert st.slide_index == 2
     assert st.pending_song_id is None
 
@@ -78,7 +81,7 @@ def test_migration_is_idempotent(tmp_path):
     db = str(tmp_path / "idem.db")
     _make_stale_db(db)
     init_db(db)
-    
+
     init_db(db)  # second pass: columns already present -> no DDL, no error
     eng = create_engine("sqlite:///" + db, connect_args={"check_same_thread": False})
     cols = [c["name"] for c in inspect(eng).get_columns("presentation_state")]

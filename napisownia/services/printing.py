@@ -3,6 +3,7 @@
 Pure function over the catalog producing paper-oriented text: event header,
 each song in manual order, then its slides.  Pure and easily testable, so
 future clients can reuse it too."""
+
 from __future__ import annotations
 
 import html
@@ -47,8 +48,7 @@ def _song_block(s, song_id, order_number, title_override) -> List[str]:
     return lines
 
 
-def event_print_text(s, event_id, title=None, show_authors: bool = True,
-                     song_id: int | None = None) -> str:
+def event_print_text(s, event_id, title=None, show_authors: bool = True, song_id: int | None = None) -> str:
     """Render the full print list for an event as plain text.
 
     Uses catalog.list_event_songs, which returns dicts already ordered by the
@@ -70,8 +70,7 @@ def event_print_text(s, event_id, title=None, show_authors: bool = True,
     out.append("=" * 40)
     order = 1
     for link in links:
-        block = _song_block(
-            s, link["song_id"], order, link.get("title", ""))
+        block = _song_block(s, link["song_id"], order, link.get("title", ""))
         if block:
             out.extend(block)
             out.append("")
@@ -121,8 +120,7 @@ h1      { font-size: 28px; text-align: center; margin-bottom: 4px; }
 """
 
 
-def event_print_html(s, event_id, title=None, show_authors: bool = True,
-                     song_id: int | None = None) -> str:
+def event_print_html(s, event_id, title=None, show_authors: bool = True, song_id: int | None = None) -> str:
     """Render an HTML document suitable for printing.
 
     Uses the same catalog data that `event_print_text` uses, so the two
@@ -135,7 +133,7 @@ def event_print_html(s, event_id, title=None, show_authors: bool = True,
     if song_id is not None:
         links = [link for link in links if link["song_id"] == song_id]
     parts = [
-        '<!doctype html>',
+        "<!doctype html>",
         '<html lang="pl"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f"<title>{html.escape(title or ev.name)} — Napisownia</title>",
@@ -153,14 +151,14 @@ def event_print_html(s, event_id, title=None, show_authors: bool = True,
         row = catalog.get_song_by_id(s, link["song_id"])
         if row is None:
             continue
-        title_val = (link.get("title") or row.title or "")
-        author = (f" — {html.escape(row.author)}"
-                  if (show_authors and row.author) else "")
+        title_val = link.get("title") or row.title or ""
+        author = f" — {html.escape(row.author)}" if (show_authors and row.author) else ""
         parts.append("<div class='song'>")
         parts.append(
             f"<h2>{order}. {html.escape(title_val)}"
             + (f"<span class='author'>{author}</span>" if author else "")
-            + "</h2>")
+            + "</h2>"
+        )
         slides = catalog.list_slides(s, link["song_id"])
         if not slides:
             parts.append("<div class='empty'>(brak slajdów)</div>")
@@ -168,11 +166,8 @@ def event_print_html(s, event_id, title=None, show_authors: bool = True,
             for sl in slides:
                 label = _SLIDE_LABELS.get(sl.type or "", "")
                 text = html.escape((sl.text or "").rstrip())
-                lbl = (f"<span class='label'>{html.escape(label)}</span> "
-                       if label else "")
-                parts.append(
-                    f"<div class='slide'>"
-                    f"{lbl}<span class='text'>{text}</span></div>")
+                lbl = f"<span class='label'>{html.escape(label)}</span> " if label else ""
+                parts.append(f"<div class='slide'>{lbl}<span class='text'>{text}</span></div>")
         parts.append("</div>")
         order += 1
 

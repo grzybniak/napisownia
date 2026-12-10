@@ -9,6 +9,7 @@ Extends U7/U8 over a REAL uvicorn server:
 - Error handling: bad type / bad size / bad signature all yield 400 with a
   descriptive "detail" field.
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -21,6 +22,7 @@ JSON = {"content-type": "application/json"}
 
 # --- helpers ---------------------------------------------------------------
 
+
 def _http(method, url, payload=None, jar=None, raw=None):
     data = None
     headers = {}
@@ -31,8 +33,7 @@ def _http(method, url, payload=None, jar=None, raw=None):
         headers["content-type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), resp.read()
@@ -54,9 +55,7 @@ def _multipart(fields, file_field, filename, content, content_type):
         lines.append(b"")
         lines.append(str(val).encode())
     lines.append(("--%s" % boundary).encode())
-    lines.append(
-         ('Content-Disposition: form-data; name="%s"; filename="%s"'
-          % (file_field, filename)).encode())
+    lines.append(('Content-Disposition: form-data; name="%s"; filename="%s"' % (file_field, filename)).encode())
     lines.append(("Content-Type: %s" % content_type).encode())
     lines.append(b"")
     lines.append(content)
@@ -67,11 +66,11 @@ def _multipart(fields, file_field, filename, content, content_type):
 
 
 # tiny valid PNG (1×1 transparent, 68 bytes)
-_PNG_1x1 = (
-     bytes.fromhex(
-           "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
-           "890000000d49444154789c6360000000020000329462f2050000000049454e44"
-           "ae426082"))
+_PNG_1x1 = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
+    "890000000d49444154789c6360000000020000329462f2050000000049454e44"
+    "ae426082"
+)
 
 
 # ==========================================================================
@@ -84,16 +83,11 @@ def test_placeholder_valid_png_accepted(live_server):
     app, port = live_server
     base = "http://127.0.0.1:%d" % port
     jar = http.cookiejar.CookieJar()
-    _http("POST", base + "/api/auth/login",
-          payload={"password": "admin"}, jar=jar)
+    _http("POST", base + "/api/auth/login", payload={"password": "admin"}, jar=jar)
 
-    body, ctype = _multipart(
-        {"name": "test"}, "file", "test.png", _PNG_1x1, "image/png")
-    req = urllib.request.Request(
-        base + "/api/placeholders",
-        data=body, headers={"content-type": ctype}, method="POST")
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    body, ctype = _multipart({"name": "test"}, "file", "test.png", _PNG_1x1, "image/png")
+    req = urllib.request.Request(base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     resp = opener.open(req, timeout=5)
     assert resp.getcode() == 200, resp.getcode()
     out = json.loads(resp.read())
@@ -107,16 +101,11 @@ def test_placeholder_wrong_type_rejected(live_server):
     app, port = live_server
     base = "http://127.0.0.1:%d" % port
     jar = http.cookiejar.CookieJar()
-    _http("POST", base + "/api/auth/login",
-          payload={"password": "admin"}, jar=jar)
+    _http("POST", base + "/api/auth/login", payload={"password": "admin"}, jar=jar)
     text = b"This is certainly not an image."
-    body, ctype = _multipart(
-        {"name": "textfile"}, "file", "hello.txt", text, "text/plain")
-    req = urllib.request.Request(
-        base + "/api/placeholders",
-        data=body, headers={"content-type": ctype}, method="POST")
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    body, ctype = _multipart({"name": "textfile"}, "file", "hello.txt", text, "text/plain")
+    req = urllib.request.Request(base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     try:
         opener.open(req, timeout=5)
         raise AssertionError("expected 400, got 200")
@@ -135,17 +124,12 @@ def test_placeholder_bad_signature_rejected(live_server):
     app, port = live_server
     base = "http://127.0.0.1:%d" % port
     jar = http.cookiejar.CookieJar()
-    _http("POST", base + "/api/auth/login",
-          payload={"password": "admin"}, jar=jar)
+    _http("POST", base + "/api/auth/login", payload={"password": "admin"}, jar=jar)
     # Fake "image": starts with text, claims image/png
     fake_png = b"This is not a real PNG at all."
-    body, ctype = _multipart(
-        {"name": "fake"}, "file", "fake.png", fake_png, "image/png")
-    req = urllib.request.Request(
-        base + "/api/placeholders",
-        data=body, headers={"content-type": ctype}, method="POST")
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    body, ctype = _multipart({"name": "fake"}, "file", "fake.png", fake_png, "image/png")
+    req = urllib.request.Request(base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     try:
         opener.open(req, timeout=5)
         raise AssertionError("expected 400 for bad signature, got 200")
@@ -160,17 +144,12 @@ def test_placeholder_too_large_rejected(live_server):
     app, port = live_server
     base = "http://127.0.0.1:%d" % port
     jar = http.cookiejar.CookieJar()
-    _http("POST", base + "/api/auth/login",
-          payload={"password": "admin"}, jar=jar)
+    _http("POST", base + "/api/auth/login", payload={"password": "admin"}, jar=jar)
     # 8 MB + 1 of PNG-signature-prefixed junk
     large = bytes.fromhex("89504e470d0a1a0a") + b"\x00" * (8 * 1024 * 1024 + 1)
-    body, ctype = _multipart(
-        {"name": "large"}, "file", "large.png", large, "image/png")
-    req = urllib.request.Request(
-        base + "/api/placeholders",
-        data=body, headers={"content-type": ctype}, method="POST")
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    body, ctype = _multipart({"name": "large"}, "file", "large.png", large, "image/png")
+    req = urllib.request.Request(base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     try:
         opener.open(req, timeout=5)
         raise AssertionError("expected 400 for >8 MB, got 200")
@@ -189,34 +168,27 @@ def test_placeholder_set_default_does_not_delete_old(live_server):
     app, port = live_server
     base = "http://127.0.0.1:%d" % port
     jar = http.cookiejar.CookieJar()
-    _http("POST", base + "/api/auth/login",
-          payload={"password": "admin"}, jar=jar)
+    _http("POST", base + "/api/auth/login", payload={"password": "admin"}, jar=jar)
 
     # --- two distinct uploads -------------------------------------------
     ids = []
     for label in ("first", "second"):
-        body, ctype = _multipart(
-            {"name": label}, "file", "bg.png", _PNG_1x1, "image/png")
+        body, ctype = _multipart({"name": label}, "file", "bg.png", _PNG_1x1, "image/png")
         req = urllib.request.Request(
-            base + "/api/placeholders",
-            data=body, headers={"content-type": ctype}, method="POST")
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+            base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST"
+        )
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         out = json.loads(opener.open(req, timeout=5).read())
         ids.append(out["id"])
     img_first, img_second = ids[0], ids[1]
     assert img_first != img_second, ids
 
     # make img_second the global default
-    _http("PUT", base + "/api/placeholders/default",
-          payload={"image_id": img_second}, jar=jar)
+    _http("PUT", base + "/api/placeholders/default", payload={"image_id": img_second}, jar=jar)
 
     # --- both still retrievable ----------------------------------------
     for img_id in (img_first, img_second):
-        code, raw = _http(
-            "GET",
-            base + "/api/placeholders/image/%d" % img_id,
-            jar=jar)
+        code, raw = _http("GET", base + "/api/placeholders/image/%d" % img_id, jar=jar)
         assert code == 200, "image %d should survive: %s" % (img_id, code)
         assert len(raw) == len(_PNG_1x1), "wrong size: %d" % len(raw)
         assert raw.startswith(bytes.fromhex("89504e47")), "not PNG"
@@ -239,13 +211,9 @@ def test_placeholder_upload_requires_auth(live_server):
     base = "http://127.0.0.1:%d" % port
     anon = http.cookiejar.CookieJar()
     # no login — just try uploading
-    body, ctype = _multipart(
-        {"name": "x"}, "file", "x.png", _PNG_1x1, "image/png")
-    req = urllib.request.Request(
-        base + "/api/placeholders",
-        data=body, headers={"content-type": ctype}, method="POST")
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(anon))
+    body, ctype = _multipart({"name": "x"}, "file", "x.png", _PNG_1x1, "image/png")
+    req = urllib.request.Request(base + "/api/placeholders", data=body, headers={"content-type": ctype}, method="POST")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(anon))
     try:
         opener.open(req, timeout=5)
         raise AssertionError("anonymous upload slipped through")

@@ -13,6 +13,7 @@ to a live client rather than being an in-memory artefact only.
 Transport is real: a live uvicorn server, a real websockets client for /ws/display,
 and the control REST endpoints (gated behind login) as the operator path.
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -89,8 +90,7 @@ def test_propose_does_not_start_then_confirm_starts(live_server):
         assert first["payload"]["current_slide"] is None, "fresh server: no active song"
 
         # --- operator proposes a song (pending, NOT started) ---
-        code, raw = _http("POST", base + "/api/state/pending",
-                             {"song_id": song_id}, jar)
+        code, raw = _http("POST", base + "/api/state/pending", {"song_id": song_id}, jar)
         assert code == 200, code
         prop = json.loads(raw if isinstance(raw, str) else raw.decode() if raw else "{}")
         # The REST response reflects the pending payload.

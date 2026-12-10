@@ -12,6 +12,7 @@ so a key press only mutates shared presentation state after a successful login
      2. exercises those gated actions over real uvicorn: 401 without login, correct
         behaviour once logged in.
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -22,12 +23,9 @@ import urllib.request
 
 def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
-    req = urllib.request.Request(
-        url, data=data,
-        headers={"content-type": "application/json"}, method=method)
+    req = urllib.request.Request(url, data=data, headers={"content-type": "application/json"}, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), dict(resp.headers), resp.read().decode()
@@ -43,11 +41,8 @@ def _http(method, url, payload=None, jar=None):
 def _call(port, jar, path, payload=None, method="POST", login_first=False):
     base = f"http://127.0.0.1:{port}"
     data = json.dumps(payload or {}).encode() if payload is not None else None
-    req = urllib.request.Request(
-        base + path, data=data,
-        headers={"content-type": "application/json"}, method=method)
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    req = urllib.request.Request(base + path, data=data, headers={"content-type": "application/json"}, method=method)
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     try:
         resp = opener.open(req, timeout=5)
         raw = resp.read().decode()
@@ -70,9 +65,15 @@ def test_control_html_carries_keyboard_map(live_server):
     for key in ("ArrowLeft", "ArrowRight", "Home", "End", "b", "Enter", "Escape"):
         assert key in body, f"missing key {key!r} in KEYMAP"
     # the gated actions the bar + keys route to
-    for url in ("/api/state/next", "/api/state/prev",
-                "/api/state/first", "/api/state/last",
-                "/api/state/confirm", "/api/state/cancel", "/api/state/cover"):
+    for url in (
+        "/api/state/next",
+        "/api/state/prev",
+        "/api/state/first",
+        "/api/state/last",
+        "/api/state/confirm",
+        "/api/state/cancel",
+        "/api/state/cover",
+    ):
         assert url in body, f"missing gated URL {url}"
     # the nav container remains (now keyboard-only, no data-act button bar)
     assert 'id="nav"' in body
@@ -86,8 +87,7 @@ def test_control_actions_are_gated_then_work(live_server):
     jar = http.cookiejar.CookieJar()
 
     # 1) gated: every control mutation 401s without the session cookie
-    for ep in ("/api/state/first", "/api/state/last", "/api/state/cover",
-               "/api/state/confirm", "/api/state/cancel"):
+    for ep in ("/api/state/first", "/api/state/last", "/api/state/cover", "/api/state/confirm", "/api/state/cancel"):
         code, _ = _call(port, jar, ep, None)
         assert code == 401, f"{ep} should be 401 without login, got {code}"
 
@@ -100,8 +100,7 @@ def test_control_actions_are_gated_then_work(live_server):
     assert code == 200, song
     song_id = song["id"]
     for text, s_type in (("zwrotka", "verse"), ("refren", "chorus")):
-        code, _ = _call(port, jar, f"/api/songs/{song_id}/slides",
-                        {"text": text, "type": s_type})
+        code, _ = _call(port, jar, f"/api/songs/{song_id}/slides", {"text": text, "type": s_type})
         assert code == 200
 
     # start at slide 0 by selecting the song
@@ -111,12 +110,12 @@ def test_control_actions_are_gated_then_work(live_server):
     assert st["current_slide"]["text"] == "zwrotka", st
 
     # End should be the last slide, Home the first — verify both jump helpers
-    _, _ = _call(port, jar, "/api/state/next")           # -> slide 1
-    code, st = _call(port, jar, "/api/state/first")       # Home
+    _, _ = _call(port, jar, "/api/state/next")  # -> slide 1
+    code, st = _call(port, jar, "/api/state/first")  # Home
     assert code == 200
     assert st["slide_index"] == 0, st
 
-    code, st = _call(port, jar, "/api/state/last")        # End -> last slide
+    code, st = _call(port, jar, "/api/state/last")  # End -> last slide
     assert code == 200
     assert st["slide_index"] == 1, st  # two slides total
 

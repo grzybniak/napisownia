@@ -29,6 +29,7 @@ def _base_dir() -> Path:
     install with an empty env still gets a stable, host-side location.
     """
     from ..core.config import get_settings
+
     db = get_settings().db_path
     base = Path(db).parent
     return base if str(base) and str(base) != "." else Path("./data")
@@ -119,6 +120,7 @@ def delete_thumbnail(image_id: int) -> bool:
 def _parse_iso(value: str) -> float:
     """Parse a SQL ISO timestamp (YYYY-MM-DD HH:MM:SS[.ffffff]) to epoch."""
     from datetime import datetime
+
     for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S"):
         try:
             return datetime.strptime(value, fmt).timestamp()

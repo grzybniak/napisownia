@@ -4,6 +4,7 @@ Default `text` format (DoD #16) stays untouched.  G5.2 adds `?format=html`
 (a print-ready HTML doc with @page / @media print CSS) and a `#printwrap`
 widget on /control that opens it in a new tab (Podglad / Drukuj / Skopiuj).
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -53,9 +54,14 @@ def test_print_html_format(live_server):
     _, port = live_server
     jar = http.cookiejar.CookieJar()
     _call(port, jar, "/api/auth/login", {"password": "admin"})
-    ev = _build_event(port, jar, title="Chwala Bogu", author="Janusz",
-                      slides=[("Baw chwalony", "verse"), ("Alleluja", "chorus")],
-                      name="Nabozenstwo")
+    ev = _build_event(
+        port,
+        jar,
+        title="Chwala Bogu",
+        author="Janusz",
+        slides=[("Baw chwalony", "verse"), ("Alleluja", "chorus")],
+        name="Nabozenstwo",
+    )
     code, hdr, body = _http("GET", "http://127.0.0.1:%d/api/events/%d/print?format=html" % (port, ev), jar=jar)
     assert code == 200, code
     assert "text/html" in hdr.get("content-type", ""), hdr
@@ -86,5 +92,3 @@ def test_print_html_unknown_event_404(live_server):
     _, port = live_server
     code, _, _ = _http("GET", "http://127.0.0.1:%d/api/events/99999/print?format=html" % port)
     assert code == 404, code
-
-

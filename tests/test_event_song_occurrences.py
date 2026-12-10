@@ -23,8 +23,7 @@ def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=JSON, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), dict(resp.headers), resp.read().decode()
@@ -80,26 +79,23 @@ def test_duplicate_occurrence_keyed_by_link(live_server):
     # --- reorder by link_id: swap occurrence 0 and 1 without collapsing.
     orders = []
     for k, r in enumerate(reversed(rows)):
-        orders.append({"link_id": r["link_id"], "song_id": r["song_id"],
-                        "order": k})
+        orders.append({"link_id": r["link_id"], "song_id": r["song_id"], "order": k})
     code, _ = call("PUT", "/api/events/%d/songs" % eid, {"orders": orders})
     assert code == 200, code
     code, after = call("GET", "/api/events/%d/songs" % eid)
     assert len(after) == 3, "reorder collapsed a duplicate: %s" % after
-     # the sequence flipped
+    # the sequence flipped
     assert [r["link_id"] for r in after] == list(reversed(link_ids)), after
 
     # --- remove the FIRST remaining occurrence by position (pos endpoint)
     first = after[0]["link_id"]
-    code, resp = call("DELETE",
-         "/api/events/%d/songs/pos/%d" % (eid, first))
+    code, resp = call("DELETE", "/api/events/%d/songs/pos/%d" % (eid, first))
     assert code == 200 and resp.get("ok") is True, (code, resp)
     code, after2 = call("GET", "/api/events/%d/songs" % eid)
     assert len(after2) == 2, "removed wrong count: %s" % after2
     # the removed occurrence's link_id is gone, the others stay
     assert first not in [r["link_id"] for r in after2], after2
-    assert set(r["link_id"] for r in after2) == \
-        set(lid for lid in link_ids if lid != first), after2
+    assert set(r["link_id"] for r in after2) == set(lid for lid in link_ids if lid != first), after2
 
     # a bogus position must 404 (not silently delete something else)
     code, _ = call("DELETE", "/api/events/%d/songs/pos/999999" % eid)
@@ -109,6 +105,5 @@ def test_duplicate_occurrence_keyed_by_link(live_server):
     # (here two remain, so this would delete the first matching copy — fine to
     # confirm the old path is unaffected, not its position semantics).
     remaining = after2[1] if len(after2) >= 2 else after2[0]
-    code, resp = call("DELETE",
-         "/api/events/%d/songs/%d" % (eid, remaining["song_id"]))
+    code, resp = call("DELETE", "/api/events/%d/songs/%d" % (eid, remaining["song_id"]))
     assert code == 200, (code, resp)

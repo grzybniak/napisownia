@@ -11,6 +11,7 @@ consumed.  This module makes it real:
 
 Real transport: the `live_server` fixture boots an isolated uvicorn + sqlite.
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -21,12 +22,9 @@ import urllib.request
 
 def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
-    req = urllib.request.Request(
-        url, data=data,
-        headers={"content-type": "application/json"}, method=method)
+    req = urllib.request.Request(url, data=data, headers={"content-type": "application/json"}, method=method)
     if jar is not None:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(jar))
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         try:
             resp = opener.open(req, timeout=5)
             return resp.getcode(), dict(resp.headers), resp.read().decode()
@@ -42,11 +40,8 @@ def _http(method, url, payload=None, jar=None):
 def _call(port, jar, path, payload=None, method="POST"):
     base = f"http://127.0.0.1:{port}"
     data = json.dumps(payload or {}).encode() if payload is not None else None
-    req = urllib.request.Request(
-        base + path, data=data,
-        headers={"content-type": "application/json"}, method=method)
-    opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(jar))
+    req = urllib.request.Request(base + path, data=data, headers={"content-type": "application/json"}, method=method)
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     try:
         resp = opener.open(req, timeout=5)
         raw = resp.read().decode()
@@ -57,16 +52,12 @@ def _call(port, jar, path, payload=None, method="POST"):
 
 
 def _mk_song_with_slides(port, jar, title, slides):
-    code, song = _call(port, jar, "/api/songs",
-                        {"title": title, "author": "T"})
+    code, song = _call(port, jar, "/api/songs", {"title": title, "author": "T"})
     assert code == 200, song
     for text, s_type in slides:
-        code, _ = _call(port, jar, f"/api/songs/{song['id']}/slides",
-                         {"text": text, "type": s_type})
+        code, _ = _call(port, jar, f"/api/songs/{song['id']}/slides", {"text": text, "type": s_type})
         assert code == 200, (code, text)
     return song["id"]
-
-
 
 
 def test_check_reports_oversized_slides(live_server):
@@ -78,22 +69,18 @@ def test_check_reports_oversized_slides(live_server):
     assert code == 200
 
     # 1) short-only song -> ok=true, nothing too long
-    sid_ok = _mk_song_with_slides(port, jar, "Krótka",
-                                   [("Aaa", "verse"), ("Bbb", "chorus")])
-    code, rep = _call(port, jar, f"/api/songs/{sid_ok}/check",
-                       None, method="GET")
+    sid_ok = _mk_song_with_slides(port, jar, "Krótka", [("Aaa", "verse"), ("Bbb", "chorus")])
+    code, rep = _call(port, jar, f"/api/songs/{sid_ok}/check", None, method="GET")
     assert code == 200, code
     assert rep["ok"] is True, rep
     assert rep["too_long_count"] == 0, rep
-    assert rep["threshold"] == 220, rep        # Settings.max_slide_warning_chars
+    assert rep["threshold"] == 220, rep  # Settings.max_slide_warning_chars
     assert rep["count"] == 2, rep
 
     # 2) one slide over 220 chars -> flagged
     long = "a" * 300
-    sid_long = _mk_song_with_slides(port, jar, "Długa",
-                                     [(long, "verse"), ("krótki", "chorus")])
-    code, rep = _call(port, jar, f"/api/songs/{sid_long}/check",
-                       None, method="GET")
+    sid_long = _mk_song_with_slides(port, jar, "Długa", [(long, "verse"), ("krótki", "chorus")])
+    code, rep = _call(port, jar, f"/api/songs/{sid_long}/check", None, method="GET")
     assert code == 200, code
     assert rep["ok"] is False, rep
     assert rep["too_long_count"] == 1, rep
@@ -105,14 +92,11 @@ def test_check_reports_oversized_slides(live_server):
 
     # 3) override narrows the threshold: with 5 chars, the 300-char slide
     #    AND the 6-char 'krótki' slide are BOTH over 5
-    code, rep2 = _call(port, jar,
-                        f"/api/songs/{sid_long}/check?max_chars=5",
-                        None, method="GET")
+    code, rep2 = _call(port, jar, f"/api/songs/{sid_long}/check?max_chars=5", None, method="GET")
     assert code == 200, code
     assert rep2["threshold"] == 5, rep2
     assert rep2["too_long_count"] == 2, rep2
 
     # 4) unknown song -> 404
-    code, rep3 = _call(port, jar, "/api/songs/99999/check",
-                        None, method="GET")
+    code, rep3 = _call(port, jar, "/api/songs/99999/check", None, method="GET")
     assert code == 404, code

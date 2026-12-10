@@ -15,6 +15,7 @@ Covers the operator flow on the /import-export page:
   * a placeholder import restores custom images + stub color + the global
     default without duplicating images.
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -35,11 +36,11 @@ import uvicorn
 PW = "admin"
 
 # tiny valid PNG (1×1 transparent, 68 bytes) — matches the U9 test's proven bytes
-_PNG_1x1 = (
-     bytes.fromhex(
-           "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
-           "890000000d49444154789c6360000000020000329462f2050000000049454e44"
-           "ae426082"))
+_PNG_1x1 = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
+    "890000000d49444154789c6360000000020000329462f2050000000049454e44"
+    "ae426082"
+)
 
 
 def _free_port() -> int:
@@ -63,8 +64,7 @@ def live_server(tmp_path):
     db = os.fspath(tmp_path / "e2e_import_export.db")
     app = appmod.build_app(Settings(password=PW, db_path=db))
     app._e2e_port = _free_port()
-    t = threading.Thread(
-        target=_run_uvicorn, args=(app, "127.0.0.1", app._e2e_port), daemon=True)
+    t = threading.Thread(target=_run_uvicorn, args=(app, "127.0.0.1", app._e2e_port), daemon=True)
     t.start()
 
     deadline = time.time() + 12
@@ -118,9 +118,7 @@ def _multipart(fields, file_field, filename, content, content_type):
         lines.append(b"")
         lines.append(str(val).encode())
     lines.append(("--%s" % boundary).encode())
-    lines.append(
-         ('Content-Disposition: form-data; name="%s"; filename="%s"'
-          % (file_field, filename)).encode())
+    lines.append(('Content-Disposition: form-data; name="%s"; filename="%s"' % (file_field, filename)).encode())
     lines.append(("Content-Type: %s" % content_type).encode())
     lines.append(b"")
     lines.append(content)
@@ -136,24 +134,21 @@ def test_import_export_live_roundtrip(live_server):
     jar = http.cookiejar.CookieJar()
 
     # --- auth ---
-    st, _ = _http("POST", base + "/api/auth/login", payload={"password": PW},
-                  jar=jar)
+    st, _ = _http("POST", base + "/api/auth/login", payload={"password": PW}, jar=jar)
     assert st == 200, "login must succeed with the control password"
     st, _ = _http("POST", base + "/api/import/songs", payload={"songs": []})
     assert st == 401, "import without auth must be 401"
 
     # --- songs: add 3, export, import (idempotent) ---
     for t in ("Święty Boże", "Bóg się rodzi", "Lulajże Jezuniu"):
-        st, out = _http("POST", base + "/api/songs", payload={"title": t},
-                        jar=jar)
+        st, out = _http("POST", base + "/api/songs", payload={"title": t}, jar=jar)
         assert st == 200, "add song must succeed"
     st, exp_songs_raw = _http("GET", base + "/api/export/songs", jar=jar)
     assert st == 200
     exp_songs = json.loads(exp_songs_raw)
     assert len(exp_songs["songs"]) == 3
 
-    st, res_raw = _http("POST", base + "/api/import/songs",
-                        payload=exp_songs, jar=jar)
+    st, res_raw = _http("POST", base + "/api/import/songs", payload=exp_songs, jar=jar)
     assert st == 200
     res = json.loads(res_raw)
     assert res["added"] == 0 and res["updated"] == 3, "re-import is idempotent"
@@ -163,13 +158,11 @@ def test_import_export_live_roundtrip(live_server):
     assert len(songs) == 3, "no duplicates after re-import"
 
     # --- playlist: create event, link songs, export, import (idempotent) ---
-    st, ev_raw = _http("POST", base + "/api/events",
-                       payload={"name": "Boże Narodzenie"}, jar=jar)
+    st, ev_raw = _http("POST", base + "/api/events", payload={"name": "Boże Narodzenie"}, jar=jar)
     assert st == 200
     eid = json.loads(ev_raw)["id"]
     for s in songs:
-        st, _ = _http("POST", base + "/api/events/%d/songs" % eid,
-                      payload={"song_id": s["id"]}, jar=jar)
+        st, _ = _http("POST", base + "/api/events/%d/songs" % eid, payload={"song_id": s["id"]}, jar=jar)
         assert st == 200
     st, exp_pl_raw = _http("GET", base + "/api/export/playlists", jar=jar)
     assert st == 200
@@ -180,39 +173,31 @@ def test_import_export_live_roundtrip(live_server):
     st, opts_raw = _http("GET", base + "/api/playlists/options", jar=jar)
     assert st == 200
     assert "Boże Narodzenie" in json.loads(opts_raw)["names"]
-    st, _ = _http("POST", base + "/api/events",
-                  payload={"name": "Wigilia"}, jar=jar)
+    st, _ = _http("POST", base + "/api/events", payload={"name": "Wigilia"}, jar=jar)
     assert st == 200
     st, opts_raw = _http("GET", base + "/api/playlists/options", jar=jar)
-    assert set(json.loads(opts_raw)["names"]) == {
-        "Boże Narodzenie", "Wigilia"}
+    assert set(json.loads(opts_raw)["names"]) == {"Boże Narodzenie", "Wigilia"}
     # named export contains exactly the one playlist
-    st, one_raw = _http("GET", base + "/api/export/playlists?name=Wigilia",
-                        jar=jar)
+    st, one_raw = _http("GET", base + "/api/export/playlists?name=Wigilia", jar=jar)
     one = json.loads(one_raw)
     assert one["count"] == 1 and one["events"][0]["name"] == "Wigilia"
     # full export now includes both
     st, all_raw = _http("GET", base + "/api/export/playlists", jar=jar)
     assert json.loads(all_raw)["count"] == 2
 
-    st, res_raw = _http("POST", base + "/api/import/playlists",
-                        payload=exp_pl, jar=jar)
+    st, res_raw = _http("POST", base + "/api/import/playlists", payload=exp_pl, jar=jar)
     assert st == 200
     res = json.loads(res_raw)
-    assert res["updated"] == 1 and res["songs_linked"] == 3, \
-        "playlist re-link is idempotent"
+    assert res["updated"] == 1 and res["songs_linked"] == 3, "playlist re-link is idempotent"
     assert res["missing_songs"] == [], "exported playlist's songs must all exist"
 
     # --- placeholders: upload a custom image, set a stub color, export, import ---
-    body, ctype = _multipart({"name": "zaślepka"}, "file", "zaślepka.png",
-                             _PNG_1x1, "image/png")
-    st, ph_raw = _http("POST", base + "/api/placeholders", raw=body,
-                       ctype=ctype, jar=jar)
+    body, ctype = _multipart({"name": "zaślepka"}, "file", "zaślepka.png", _PNG_1x1, "image/png")
+    st, ph_raw = _http("POST", base + "/api/placeholders", raw=body, ctype=ctype, jar=jar)
     assert st == 200, "placeholder upload must succeed"
     assert json.loads(ph_raw)["id"] is not None
 
-    st, _ = _http("POST", base + "/api/placeholders/stub-color",
-                  payload={"color": "#1e3a5f"}, jar=jar)
+    st, _ = _http("POST", base + "/api/placeholders/stub-color", payload={"color": "#1e3a5f"}, jar=jar)
     assert st == 200
 
     st, exp_ph_raw = _http("GET", base + "/api/export/placeholders", jar=jar)
@@ -221,12 +206,10 @@ def test_import_export_live_roundtrip(live_server):
     assert len(exp_ph["images"]) == 1
     assert exp_ph["stub_color"] == "#1e3a5f"
 
-    st, res_raw = _http("POST", base + "/api/import/placeholders",
-                        payload=exp_ph, jar=jar)
+    st, res_raw = _http("POST", base + "/api/import/placeholders", payload=exp_ph, jar=jar)
     assert st == 200
     res = json.loads(res_raw)
-    assert res["updated"] == 1 and res["added"] == 0, \
-        "placeholder re-import is idempotent"
+    assert res["updated"] == 1 and res["added"] == 0, "placeholder re-import is idempotent"
     assert res["stub_color"] == "#1e3a5f", "stub color restored"
 
     st, out = _http("GET", base + "/api/placeholders", jar=jar)

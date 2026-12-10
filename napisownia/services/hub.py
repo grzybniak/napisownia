@@ -6,6 +6,7 @@ via `emit`, which pushes every change onto every client queue. A monotonic
 `version` counter also backs the HTTP long-poll endpoint so HTTP-only clients
 still get pushed updates.
 """
+
 from __future__ import annotations
 
 import asyncio

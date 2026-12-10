@@ -3,6 +3,7 @@
 
 Starts the FastAPI server on NAPISOWNIA_HOST:NAPISOWNIA_PORT (default 0.0.0.0:8000).
 """
+
 from __future__ import annotations
 
 from napisownia.main import main

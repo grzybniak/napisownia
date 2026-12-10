@@ -4,6 +4,7 @@ Mounted under /api.  Write endpoints require a valid CONTROL session cookie
 (require_control dependency).  GET endpoints are public so the control panel
 can fetch initial data before login.
 """
+
 from __future__ import annotations
 
 import json
@@ -48,12 +49,14 @@ NA_ROOT_JS = (
     "// under a base path (NAPISOWNIA_BASE_PREFIX); at the host root it is ''.\n"
 )
 
+
 def _svc(request: Request) -> PresentationService:
     return request.app.state.service
 
 
 def _sm(request: Request):
     return request.app.state.sessionmaker
+
 
 # --- AUTH -----------------------------------------------------------------
 
@@ -64,8 +67,8 @@ def api_login(body: LoginIn, response: Response, request: Request) -> dict:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="wrong password")
     token = issue_token()
     response.set_cookie(
-        key=COOKIE, value=token, max_age=get_settings().session_ttl_seconds,
-        httponly=True, samesite="lax", path="/")
+        key=COOKIE, value=token, max_age=get_settings().session_ttl_seconds, httponly=True, samesite="lax", path="/"
+    )
     # Cross-origin sync clients can't read the HttpOnly cookie, so the
     # token is returned in the body too (use it as an Authorization Bearer
     # header from the /import-* endpoints).
@@ -97,9 +100,16 @@ def api_profiles(request: Request) -> list:
     sm = _sm(request)
     with sm() as s:
         return [
-            {"id": p.id, "name": p.name, "font_size": p.font_size,
-             "font": p.font, "alignment": p.alignment, "aspect": p.aspect}
-            for p in ct.list_profiles(s)]
+            {
+                "id": p.id,
+                "name": p.name,
+                "font_size": p.font_size,
+                "font": p.font,
+                "alignment": p.alignment,
+                "aspect": p.aspect,
+            }
+            for p in ct.list_profiles(s)
+        ]
 
 
 @router.put("/profiles/active", dependencies=[Depends(require_control)])
@@ -123,7 +133,7 @@ def api_update_active_profile(body: ProfileFieldsIn, request: Request) -> dict:
             pid = prow.id
         else:
             prow = ct.get_profile(s, pid)
-            if prow is None:            # dangling id → fall back to a default
+            if prow is None:  # dangling id → fall back to a default
                 prow = ct.create_profile(s, name="Domyślny")
                 svc.set_profile(prow.id)
                 pid = prow.id
@@ -133,62 +143,95 @@ def api_update_active_profile(body: ProfileFieldsIn, request: Request) -> dict:
         prow = ct.get_profile(s, pid)
     # Re-apply the (now profile-updated) state so /display re-renders.
     svc.apply(svc.get_state())
-    return {"ok": True,
-            "profile": {"id": pid, "name": prow.name, "font": prow.font,
-                        "font_size": prow.font_size,
-                        "line_height": prow.line_height, "width": prow.width,
-                        "alignment": prow.alignment}}
+    return {
+        "ok": True,
+        "profile": {
+            "id": pid,
+            "name": prow.name,
+            "font": prow.font,
+            "font_size": prow.font_size,
+            "line_height": prow.line_height,
+            "width": prow.width,
+            "alignment": prow.alignment,
+        },
+    }
 
 
 # --- SONG CRUD (gated) -----------------------------------------------------
+
 
 @router.get("/songs")
 def api_list_songs(request: Request) -> list:
     sm = _sm(request)
     with sm() as s:
         return [
-            {"id": r.id, "title": r.title, "author": r.author,
-             "slide_count": len(r.slides)}
-            for r in ct.list_songs(s)]
+            {"id": r.id, "title": r.title, "author": r.author, "slide_count": len(r.slides)} for r in ct.list_songs(s)
+        ]
 
 
 @router.post("/songs", dependencies=[Depends(require_control)])
 def api_create_song(body: SongIn, request: Request) -> dict:
     sm = _sm(request)
     with sm() as s:
-        row = ct.create_song(s, body.title, body.author, body.tags,
-            lyricist=body.lyricist, performer=body.performer,
-            key=body.key, tempo=body.tempo, notes=body.notes,
-            link=body.link)
+        row = ct.create_song(
+            s,
+            body.title,
+            body.author,
+            body.tags,
+            lyricist=body.lyricist,
+            performer=body.performer,
+            key=body.key,
+            tempo=body.tempo,
+            notes=body.notes,
+            link=body.link,
+        )
         return {
-            "id": row.id, "title": row.title, "author": row.author,
-            "lyricist": row.lyricist or "", "performer": row.performer or "",
-            "key": row.key or "", "tempo": row.tempo or "", "notes": row.notes or "",
+            "id": row.id,
+            "title": row.title,
+            "author": row.author,
+            "lyricist": row.lyricist or "",
+            "performer": row.performer or "",
+            "key": row.key or "",
+            "tempo": row.tempo or "",
+            "notes": row.notes or "",
             "link": row.link or "",
         }
 
 
 @router.put("/songs/{song_id}")
-def api_update_song(song_id: int, body: SongIn, request: Request,
-                      _: None = Depends(require_control)) -> dict:
+def api_update_song(song_id: int, body: SongIn, request: Request, _: None = Depends(require_control)) -> dict:
     sm = _sm(request)
     with sm() as s:
-        row = ct.update_song(s, song_id, body.title, body.author, body.tags,
-            lyricist=body.lyricist, performer=body.performer,
-            key=body.key, tempo=body.tempo, notes=body.notes, link=body.link)
+        row = ct.update_song(
+            s,
+            song_id,
+            body.title,
+            body.author,
+            body.tags,
+            lyricist=body.lyricist,
+            performer=body.performer,
+            key=body.key,
+            tempo=body.tempo,
+            notes=body.notes,
+            link=body.link,
+        )
         if row is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "song not found")
         return {
-            "id": row.id, "title": row.title, "author": row.author,
-            "lyricist": row.lyricist or "", "performer": row.performer or "",
-            "key": row.key or "", "tempo": row.tempo or "", "notes": row.notes or "",
+            "id": row.id,
+            "title": row.title,
+            "author": row.author,
+            "lyricist": row.lyricist or "",
+            "performer": row.performer or "",
+            "key": row.key or "",
+            "tempo": row.tempo or "",
+            "notes": row.notes or "",
             "link": row.link or "",
         }
 
 
 @router.delete("/songs/{song_id}")
-def api_delete_song(song_id: int, request: Request,
-                     _: None = Depends(require_control)) -> dict:
+def api_delete_song(song_id: int, request: Request, _: None = Depends(require_control)) -> dict:
     sm = _sm(request)
     with sm() as s:
         ok = ct.delete_song(s, song_id)
@@ -216,10 +259,7 @@ def api_get_song_full(song_id: int, request: Request) -> dict:
             "tempo": row.tempo or "",
             "notes": row.notes or "",
             "link": row.link or "",
-            "slides": [
-                 {"id": sl.id, "text": sl.text, "type": sl.type, "order": sl.order}
-                for sl in slides
-             ],
+            "slides": [{"id": sl.id, "text": sl.text, "type": sl.type, "order": sl.order} for sl in slides],
             # joined text for quick copy/paste — same block/tag format the
             # editor uses, so copy → paste into the editor round-trips.
             "text": ct.blocks_text(slides),
@@ -263,15 +303,12 @@ def api_update_song_text(song_id: int, body: SongTextIn, request: Request) -> di
         if body.preserve_slide_count:
             incoming = incoming[:slide_count]
             if len(incoming) < slide_count:
-                incoming.extend({"text": "", "type": existing_types[i]}
-                                 for i in range(len(incoming), slide_count))
+                incoming.extend({"text": "", "type": existing_types[i]} for i in range(len(incoming), slide_count))
         for i, slide in enumerate(incoming):
             sl_text = str(slide.get("text", "") if isinstance(slide, dict) else slide)
             stype = slide.get("type", "other") if isinstance(slide, dict) else "other"
             stype = SlideType.coerce(stype).value
-            new_sl = SlideTable(
-                song_id=row.id, text=sl_text, type=stype, order=i
-             )
+            new_sl = SlideTable(song_id=row.id, text=sl_text, type=stype, order=i)
             row.slides.append(new_sl)
         s.commit()
         s.refresh(row)
@@ -284,9 +321,9 @@ def api_update_song_text(song_id: int, body: SongTextIn, request: Request) -> di
 
 # --- SLIDES (gated) --------------------------------------------------------
 
+
 @router.post("/songs/{song_id}/slides")
-def api_add_slide(song_id: int, body: SlideIn, request: Request,
-                    _: None = Depends(require_control)) -> dict:
+def api_add_slide(song_id: int, body: SlideIn, request: Request, _: None = Depends(require_control)) -> dict:
     sm = _sm(request)
     with sm() as s:
         try:
@@ -300,9 +337,9 @@ def api_add_slide(song_id: int, body: SlideIn, request: Request,
 # catalog.update_slide / delete_slide / reorder_slides już istniały,
 # ale NIGDY nie były podłączone do HTTP.
 
+
 @router.put("/songs/{song_id}/slides/{slide_id}", dependencies=[Depends(require_control)])
-def api_update_slide(song_id: int, slide_id: int, body: SlideUpdate,
-                       request: Request) -> dict:
+def api_update_slide(song_id: int, slide_id: int, body: SlideUpdate, request: Request) -> dict:
     sm = _sm(request)
     with sm() as s:
         sl = ct.update_slide(s, slide_id, body.text, body.type)
@@ -342,8 +379,7 @@ def api_reorder_slides(song_id: int, body: SlideReorderIn, request: Request) -> 
 # slide's text exceeds `max_slide_warning_chars` so it fits on the display.
 # Public read, like the other song/slide endpoints.
 @router.get("/songs/{song_id}/check")
-def api_check_song(song_id: int, request: Request,
-                    max_chars: int | None = None) -> dict:
+def api_check_song(song_id: int, request: Request, max_chars: int | None = None) -> dict:
     sm = _sm(request)
     with sm() as s:
         try:
@@ -354,50 +390,52 @@ def api_check_song(song_id: int, request: Request,
 
 # --- PRESENTATION ACTIONS (gated) -----------------------------------------
 
+
 @router.post("/state/next")
 def api_next(request: Request, _: None = Depends(require_control)) -> dict:
     _svc(request).next()
-    return _svc(request).render_payload(mode='control')
+    return _svc(request).render_payload(mode="control")
 
 
 @router.post("/state/prev")
 def api_prev(request: Request, _: None = Depends(require_control)) -> dict:
     _svc(request).prev()
-    return _svc(request).render_payload(mode='control')
+    return _svc(request).render_payload(mode="control")
 
 
 @router.post("/state/cover")
 def api_cover(request: Request, _: None = Depends(require_control)) -> dict:
     _svc(request).toggle_cover()
-    return _svc(request).render_payload(mode='control')
+    return _svc(request).render_payload(mode="control")
 
 
 @router.post("/state/qr")
 def api_qr(request: Request, _: None = Depends(require_control)) -> dict:
     _svc(request).toggle_qr()
-    return _svc(request).render_payload(mode='control')
+    return _svc(request).render_payload(mode="control")
 
 
 @router.post("/state/background")
 def api_background(request: Request, _: None = Depends(require_control)) -> dict:
     _svc(request).toggle_background()
-    return _svc(request).render_payload(mode='control')
+    return _svc(request).render_payload(mode="control")
 
 
 # G4 (V2): spec §8/§10 keyboard `Home`/`End` = jump to first / last slide.
 # Domain first_slide()/last_slide(song) + service.first()/last() already exist;
 # only the HTTP wiring was missing.  Gated like the sibling actions.
 
+
 @router.post("/state/first")
 def api_first(request: Request, _: None = Depends(require_control)) -> dict:
     _svc(request).first()
-    return _svc(request).render_payload(mode='control')
+    return _svc(request).render_payload(mode="control")
 
 
 @router.post("/state/last")
 def api_last(request: Request, _: None = Depends(require_control)) -> dict:
     _svc(request).last()
-    return _svc(request).render_payload(mode='control')
+    return _svc(request).render_payload(mode="control")
 
 
 # G6.2 (V2): the operator picks which event is active.  The service's
@@ -411,7 +449,7 @@ def api_set_event(body: EventIdIn, request: Request) -> dict:
         svc.set_event(body.event_id)
     except KeyError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "event not found") from None
-    return svc.render_payload(mode='control')
+    return svc.render_payload(mode="control")
 
 
 @router.post("/state/select", dependencies=[Depends(require_control)])
@@ -421,7 +459,7 @@ def api_select(body: SelectIn, request: Request) -> dict:
         svc.select_song(body.song_id, body.event_id)
     except KeyError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "song not found") from None
-    return svc.render_payload(mode='control')
+    return svc.render_payload(mode="control")
 
 
 # --- G3 (V2): confirmation workflow — „wybierz” → „potwierdź” (Enter) ---
@@ -438,7 +476,7 @@ def api_propose_song(body: SelectIn, request: Request) -> dict:
         svc.propose_song(body.song_id, body.event_id)
     except KeyError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "song not found") from None
-    return svc.render_payload(mode='control')
+    return svc.render_payload(mode="control")
 
 
 @router.post("/state/confirm", dependencies=[Depends(require_control)])
@@ -446,14 +484,14 @@ def api_confirm_selection(request: Request) -> dict:
     svc = _svc(request)
     # Idempotent no-op when nothing is pending (returns current payload).
     svc.confirm_selection()
-    return svc.render_payload(mode='control')
+    return svc.render_payload(mode="control")
 
 
 @router.post("/state/cancel", dependencies=[Depends(require_control)])
 def api_cancel_selection(request: Request) -> dict:
     svc = _svc(request)
     svc.cancel_selection()
-    return svc.render_payload(mode='control')
+    return svc.render_payload(mode="control")
 
 
 # --- U11: browse songs within the active list (left/right + ✓ confirm) ------
@@ -463,15 +501,16 @@ def api_cancel_selection(request: Request) -> dict:
 # confirms that pick onto the live display.  Same control-gated REST pattern
 # as /state/confirm and /state/cancel.
 
+
 @router.post("/state/step", dependencies=[Depends(require_control)])
 def api_step_event_song(body: StepEventSongIn, request: Request) -> dict:
     svc = _svc(request)
     try:
         svc.step_event_song(body.direction or 1)
     except KeyError:
-         # pending event has no songs, or the event itself is unknown
+        # pending event has no songs, or the event itself is unknown
         pass
-    return svc.render_payload(mode='control')
+    return svc.render_payload(mode="control")
 
 
 @router.get("/state/pending-browse")
@@ -491,24 +530,27 @@ def api_pending_browse(request: Request) -> dict:
 
 # --- PROFILE (active, gated) ----------------------------------------------
 
+
 @router.post("/state/profile", dependencies=[Depends(require_control)])
 def api_set_profile(body: dict, request: Request) -> dict:
     pid = body.get("profile_id")
     if pid is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "profile_id required")
     _svc(request).set_profile(pid)
-    return _svc(request).render_payload(mode='control')
+    return _svc(request).render_payload(mode="control")
 
 
 # --- EVENTS CRUD (gated) ---------------------------------------------------
+
 
 @router.get("/events")
 def api_list_events(request: Request) -> list:
     sm = _sm(request)
     with sm() as s:
-        return [{"id": e.id, "name": e.name, "date": e.date,
-                     "custom_placeholder": e.custom_placeholder}
-                 for e in ct.list_events(s)]
+        return [
+            {"id": e.id, "name": e.name, "date": e.date, "custom_placeholder": e.custom_placeholder}
+            for e in ct.list_events(s)
+        ]
 
 
 @router.post("/events", dependencies=[Depends(require_control)])
@@ -531,8 +573,7 @@ def api_add_song_to_event(event_id: int, body: EventSongIn, request: Request) ->
 
 
 @router.put("/events/{event_id}/songs", dependencies=[Depends(require_control)])
-def api_reorder_event_songs(event_id: int, body: EventSongReorderIn,
-                             request: Request) -> dict:
+def api_reorder_event_songs(event_id: int, body: EventSongReorderIn, request: Request) -> dict:
     sm = _sm(request)
     with sm() as s:
         ok = ct.reorder_event_songs(s, event_id, body.orders)
@@ -544,17 +585,14 @@ def api_reorder_event_songs(event_id: int, body: EventSongReorderIn,
 # V3 U8: per-list (per-event) placeholder override
 # PUT /api/events/{event_id}/placeholder — set or clear custom_placeholder
 # body: {"image_id": null | int}  null clears, int sets
-@router.put("/events/{event_id}/placeholder",
-            dependencies=[Depends(require_control)])
-def api_set_event_placeholder(event_id: int, body: SetListPlaceholder,
-                              request: Request) -> dict:
+@router.put("/events/{event_id}/placeholder", dependencies=[Depends(require_control)])
+def api_set_event_placeholder(event_id: int, body: SetListPlaceholder, request: Request) -> dict:
     sm = _sm(request)
     with sm() as s:
         try:
             return ct.set_list_placeholder(s, event_id, body.image_id)
         except ValueError:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                                "event not found or bad image_id") from None
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "event not found or bad image_id") from None
 
 
 # G2 (V2): edit/delete an event itself + remove a song from an event.
@@ -586,8 +624,7 @@ def api_update_event(event_id: int, body: EventUpdate, request: Request) -> dict
         row = ct.update_event(s, event_id, **kwargs)
         if row is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "event not found")
-        return {"id": row.id, "name": row.name, "date": row.date,
-                "description": row.description}
+        return {"id": row.id, "name": row.name, "date": row.date, "description": row.description}
 
 
 @router.delete("/events/{event_id}", dependencies=[Depends(require_control)])
@@ -600,8 +637,7 @@ def api_delete_event(event_id: int, request: Request) -> dict:
         return {"ok": True}
 
 
-@router.delete("/events/{event_id}/songs/{song_id}",
-              dependencies=[Depends(require_control)])
+@router.delete("/events/{event_id}/songs/{song_id}", dependencies=[Depends(require_control)])
 def api_remove_song_from_event(event_id: int, song_id: int, request: Request) -> dict:
     sm = _sm(request)
     with sm() as s:
@@ -614,16 +650,15 @@ def api_remove_song_from_event(event_id: int, song_id: int, request: Request) ->
 # V4: position-keyed removal — deletes exactly one occurrence (EventSong.id), so
 # an operator can remove a specific row even when the same song appears twice in
 # the playlist.  The legacy by-song_id deletion stays for single-copy callers.
-@router.delete("/events/{event_id}/songs/pos/{link_id}",
-              dependencies=[Depends(require_control)])
-def api_remove_song_from_event_by_link(
-        event_id: int, link_id: int, request: Request) -> dict:
+@router.delete("/events/{event_id}/songs/pos/{link_id}", dependencies=[Depends(require_control)])
+def api_remove_song_from_event_by_link(event_id: int, link_id: int, request: Request) -> dict:
     sm = _sm(request)
     with sm() as s:
         ok = ct.remove_song_from_event_by_link(s, event_id, link_id)
         if not ok:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "row not in event")
         return {"ok": True, "event_id": event_id, "link_id": link_id}
+
 
 # --- PLACEHOLDERS / COVER IMAGES (V3 U7) ---------------------------------
 # A placeholder is an image the operator can display on the projector (instead
@@ -677,6 +712,7 @@ def api_thumb_placeholder(image_id: int, request: Request):
         if info is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "placeholder not found")
         from ..services.thumbnails import ensure
+
         hit = ensure(image_id, info["data"], info["mime"], info.get("updated_at"))
         if hit is None:
             return _StreamResponse(io.BytesIO(info["data"]), media_type=info["mime"])
@@ -684,10 +720,9 @@ def api_thumb_placeholder(image_id: int, request: Request):
 
 
 @router.post("/placeholders", dependencies=[Depends(require_control)])
-async def api_create_placeholder(request: Request, file: UploadFile = None,
-                                name: str | None = None) -> dict:
+async def api_create_placeholder(request: Request, file: UploadFile = None, name: str | None = None) -> dict:
     data = await file.read() if file is not None else b""
-    fname = (file.filename if file is not None else "placeholder")
+    fname = file.filename if file is not None else "placeholder"
     mime = file.content_type if file is not None else ""
     sm = _sm(request)
     with sm() as s:
@@ -707,7 +742,7 @@ async def api_create_placeholder(request: Request, file: UploadFile = None,
         hub = getattr(request.app.state, "hub", None)
         svc = getattr(request.app.state, "service", None)
         if hub is not None and svc is not None:
-            hub.emit("state_changed", svc.render_payload(mode='control'))
+            hub.emit("state_changed", svc.render_payload(mode="control"))
         return info
 
 
@@ -723,7 +758,7 @@ def api_set_default_placeholder(body: SetPlaceholderDefault, request: Request) -
         hub = getattr(request.app.state, "hub", None)
         svc = getattr(request.app.state, "service", None)
         if hub is not None and svc is not None:
-            hub.emit("state_changed", svc.render_payload(mode='control'))
+            hub.emit("state_changed", svc.render_payload(mode="control"))
         return info
 
 
@@ -741,7 +776,7 @@ def api_delete_placeholder(image_id: int, request: Request, _: None = Depends(re
         hub = getattr(request.app.state, "hub", None)
         svc = getattr(request.app.state, "service", None)
         if hub is not None and svc is not None:
-            hub.emit("state_changed", svc.render_payload(mode='control'))
+            hub.emit("state_changed", svc.render_payload(mode="control"))
         return info
 
 
@@ -770,7 +805,7 @@ def api_set_background_image(body: SetPlaceholderDefault, request: Request) -> d
         hub = getattr(request.app.state, "hub", None)
         svc = getattr(request.app.state, "service", None)
         if hub is not None and svc is not None:
-            hub.emit("state_changed", svc.render_payload(mode='control'))
+            hub.emit("state_changed", svc.render_payload(mode="control"))
         return info
 
 
@@ -782,23 +817,23 @@ def api_set_background_image(body: SetPlaceholderDefault, request: Request) -> d
 # G5.2 (V2): `?format=html` returns a print-ready HTML document (open in the
 # browser for window.print() / copy / export); default `text` keeps DoD #16.
 @router.get("/events/{event_id}/print", response_class=Response)
-def api_print_event(event_id: int, request: Request,
-                    format: str = "text", song_id: int | None = None) -> Response:
+def api_print_event(event_id: int, request: Request, format: str = "text", song_id: int | None = None) -> Response:
     sm = _sm(request)
     fmt = (format or "text").lower()
     with sm() as s:
         try:
             if fmt == "html":
                 html_doc = pr.event_print_html(s, event_id, song_id=song_id)
-                return Response(content=html_doc,
-                                media_type="text/html; charset=utf-8")
-            return Response(content=pr.event_print_text(s, event_id, song_id=song_id),
-                            media_type="text/plain; charset=utf-8")
+                return Response(content=html_doc, media_type="text/html; charset=utf-8")
+            return Response(
+                content=pr.event_print_text(s, event_id, song_id=song_id), media_type="text/plain; charset=utf-8"
+            )
         except KeyError:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "event not found") from None
 
 
 # --- DISPLAY PROFILES CRUD (gated) ----------------------------------------
+
 
 @router.post("/profiles", dependencies=[Depends(require_control)])
 def api_create_profile(body: ProfileIn, request: Request) -> dict:

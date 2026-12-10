@@ -10,6 +10,7 @@ ws-clientach, z izolowanym sqlite (fixture `live_server`/`Settings`):
 To jest dowód, że REST-mutacje prezentacji faktycznie dotrą do każdego
 żywego widoku bez odświeżania — bez zmyślonego „działa".
 """
+
 from __future__ import annotations
 
 import http.cookiejar
@@ -26,8 +27,7 @@ JSON = {"content-type": "application/json"}
 def _http(method, url, payload=None, jar=None):
     data = json.dumps(payload or {}).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=JSON, method=method)
-    op = (urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-          if jar is not None else urllib.request)
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar)) if jar is not None else urllib.request
     try:
         resp = op.open(req, timeout=5)
         return resp.getcode(), resp.read().decode()
@@ -45,6 +45,7 @@ def call_for(port):
     def call(method, path, payload=None):
         code, raw = _http(method, base + path, payload, jar)
         return code, (json.loads(raw) if raw else {})
+
     return call
 
 
@@ -66,26 +67,22 @@ def test_full_flow_reaches_display_and_reader(live_server):
     sid = song["id"]
 
     # 2) dwa slajdy (next() potrzebuje czegoś, na co przeskoczy)
-    code, _ = call("POST", "/api/songs/%d/slides" % sid,
-                      {"text": "zwrotka", "type": "verse"})
+    code, _ = call("POST", "/api/songs/%d/slides" % sid, {"text": "zwrotka", "type": "verse"})
     assert code == 200, code
-    code, _ = call("POST", "/api/songs/%d/slides" % sid,
-                      {"text": "refren", "type": "chorus"})
+    code, _ = call("POST", "/api/songs/%d/slides" % sid, {"text": "refren", "type": "chorus"})
     assert code == 200, code
 
     # 3) wydarzenie + piosenka do wydarzenia
     code, ev = call("POST", "/api/events", {"name": "Msza"})
     assert code == 200 and ev.get("id"), (code, ev)
-    code, link = call("POST", "/api/events/%d/songs" % ev["id"],
-                        {"song_id": sid})
+    code, link = call("POST", "/api/events/%d/songs" % ev["id"], {"song_id": sid})
     assert code == 200, (code, link)
 
     # 4) dwaj równolegli, publiczni klienci — każdy własny socket
     u_display = "ws://127.0.0.1:%d/ws/display" % port
     u_reader = "ws://127.0.0.1:%d/ws/reader" % port
 
-    with ws_connect(u_display, open_timeout=5) as d, \
-         ws_connect(u_reader, open_timeout=5) as r:
+    with ws_connect(u_display, open_timeout=5) as d, ws_connect(u_reader, open_timeout=5) as r:
         # 4a) oba startują od pustego snapshotu (brak aktywnej piosenki)
         for _ws in (d, r):
             s = wait_msg(_ws)
@@ -94,8 +91,7 @@ def test_full_flow_reaches_display_and_reader(live_server):
             assert s["payload"].get("event_id") is None, s["payload"]
 
         # 5) select przez REST: song + event → granularne `song_changed`
-        code, st = call("POST", "/api/state/select",
-                        {"song_id": sid, "event_id": ev["id"]})
+        code, st = call("POST", "/api/state/select", {"song_id": sid, "event_id": ev["id"]})
         assert code == 200, code
         assert st["event_id"] == ev["id"], st
 
@@ -105,8 +101,7 @@ def test_full_flow_reaches_display_and_reader(live_server):
             assert m["payload"]["event_id"] == ev["id"], m["payload"]
             assert m["payload"]["song_id"] == sid, m["payload"]
             assert m["payload"]["slide_index"] == 0, m["payload"]
-            assert m["payload"]["current_slide"]["text"] == "zwrotka", \
-                m["payload"]
+            assert m["payload"]["current_slide"]["text"] == "zwrotka", m["payload"]
 
         # 6) next przez REST → granularne `slide_changed` na obu widokach
         code, st2 = call("POST", "/api/state/next", {})
@@ -117,8 +112,7 @@ def test_full_flow_reaches_display_and_reader(live_server):
             m = wait_msg(_ws)
             assert m["type"] == "slide_changed", m["type"]
             assert m["payload"]["slide_index"] == 1, m["payload"]
-            assert m["payload"]["current_slide"]["text"] == "refren", \
-                m["payload"]
+            assert m["payload"]["current_slide"]["text"] == "refren", m["payload"]
 
         # 7) prev → z powrotem na zwrotkę (oba widoki)
         code, st3 = call("POST", "/api/state/prev", {})
@@ -129,5 +123,4 @@ def test_full_flow_reaches_display_and_reader(live_server):
             m = wait_msg(_ws)
             assert m["type"] == "slide_changed", m["type"]
             assert m["payload"]["slide_index"] == 0, m["payload"]
-            assert m["payload"]["current_slide"]["text"] == "zwrotka", \
-                m["payload"]
+            assert m["payload"]["current_slide"]["text"] == "zwrotka", m["payload"]
