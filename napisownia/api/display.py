@@ -666,7 +666,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <span class="chip" id="chip-cover" title="{{ lst_cover }}"><span class="dot"></span>◼</span>
       <span class="sep" aria-hidden="true"><i></i></span>
       <a href="/import-export" title="{{ lst_import_export }}" class="chip" style="cursor:pointer;text-decoration:none"><span class="dot" style="background:var(--cyan)"></span>📦&nbsp;Import/Eksport</a>
-      <a href="/qrcode" title="Kody QR (WiFi + Reader)" class="chip" style="cursor:pointer;text-decoration:none"><span class="dot" style="background:var(--orange)"></span>📱&nbsp;QR Kody</a>
+      <a href="/qrcode" title="Kody QR (WiFi + Reader)" class="chip" style="cursor:pointer;text-decoration:none"><span class="dot" style="background:var(--orange)"></span>📱&nbsp;{{ lst_qr_code }}</a>
       <button id="logout" type="button" title="Wyloguj" aria-label="Wyloguj"><img alt="" width="16" height="16" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2391a2c4' d='M16 13v-2H7V8l-5 4 5 4v-3zM20 3h-8v2h8v14h-8v2h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z'/%3E%3C/svg%3E"></button>
     </div>
   </div>
@@ -703,12 +703,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
         </div>
         <span id="loadqueue" hidden aria-hidden="true"></span>
         <div id="events" style="margin-top:12px">
-        <div id="songlist-heading" style="font-size:15px;font-weight:700">Lista Piosenek <span id="songlist-count" style="color:var(--muted);font-weight:500"></span><button id="btn-print" type="button" title="{{ lst_print_all }}" style="margin-left:10px;font-size:12px;font-weight:600;padding:2px 8px;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:6px;cursor:pointer">{{ lst_print }}</button></div>
+        <div id="songlist-heading" style="font-size:15px;font-weight:700">{{ lst_song_list }} <span id="songlist-count" style="color:var(--muted);font-weight:500"></span><button id="btn-print" type="button" title="{{ lst_print_all }}" style="margin-left:10px;font-size:12px;font-weight:600;padding:2px 8px;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:6px;cursor:pointer">{{ lst_print }}</button></div>
         <div id="songlist-head" class="sgrid shead"><span class="scell-move"></span><span class="scell-ord">Nr</span><span class="scell-title">{{ lst_title_label }}</span><span class="scell-slides">{{ lst_slides }}</span><span class="scell-act">{{ lst_actions }}</span></div>
         <div id="songlist"></div>
         </div>
         <div id="searchwrap" style="margin-top:14px;background:var(--panel-2);border:1px solid var(--line)!important;border-radius:10px;padding:14px!important;color:var(--muted)!important">
-        <div id="searchhead" role="button" tabindex="0" aria-expanded="true" style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:0;cursor:pointer"><span>Katalog piosenek</span><span id="searchcaret" aria-hidden="true" style="float:right;opacity:.6">▾</span></div>
+        <div id="searchhead" role="button" tabindex="0" aria-expanded="true" style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:0;cursor:pointer"><span>{{ lst_catalog }}</span><span id="searchcaret" aria-hidden="true" style="float:right;opacity:.6">▾</span></div>
         <div id="searchbody" style="margin-top:8px">
         <div style="display:flex;gap:6px;align-items:center">
         <input id="q" type="search" placeholder="Szukaj piosenki w katalogu…"
@@ -740,7 +740,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
              profil (domyślny, jeśli brak); po zapisie /display odmalowuje
              ten sam profil (render_payload).  Zwiń: klik w nagłówek. -->
         <div id="txtset" style="margin-top:10px">
-          <div id="txtsethead" role="button" tabindex="0" aria-expanded="true"><span class="tset-ic" aria-hidden="true">Aa</span><span>Ustawienia tekstu</span><span id="txtsetcaret" aria-hidden="true" style="float:right;opacity:.6">▾</span></div>
+          <div id="txtsethead" role="button" tabindex="0" aria-expanded="true"><span class="tset-ic" aria-hidden="true">Aa</span><span>{{ lst_text_settings }}</span><span id="txtsetcaret" aria-hidden="true" style="float:right;opacity:.6">▾</span></div>
           <div id="txtsetbody">
             <div class="trow"><span class="tlabel">{{ lst_font }}</span><input type="text" id="ts_font" placeholder="np. Georgia, serif"><span></span></div>
             <div class="trow"><span class="tlabel">{{ lst_size }}</span><input type="range" id="ts_size" min="40" max="200" step="2" value="90"><span class="tval" id="ts_sizeval"></span></div>
@@ -758,16 +758,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
             <!-- U12c: colors + whitespace for #slide. `type=color` pickers are
                  the natural control here; whitespace is a checkbox that toggles
                  `white-space:pre-wrap` (checked = pre-wrap, like the baked CSS). -->
-            <div class="trow" style="margin-top:8px"><span class="tlabel" style="grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.7">Kolory i zawijanie</span><span></span><span></span></div>
-            <div class="trow trow-hex"><span class="tlabel" title="Kolor czcionki tekstu">Kolor tekstu</span><span style="position:relative;display:inline-block;width:44px;height:28px"><span id="ts_fcolsw" style="position:absolute;inset:0;background:#ffffff;border:1px solid var(--line);border-radius:6px;color-scheme:light;forced-color-adjust:none"></span><input type="color" id="ts_fcol" value="#ffffff" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;padding:0;border:0"></span><input type="text" class="hexfield" id="ts_fcolhex" value="#ffffff" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor tekstu (hex)"></div>
+            <div class="trow" style="margin-top:8px"><span class="tlabel" style="grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.7">{{ lst_colors_wrap }}</span><span></span><span></span></div>
+            <div class="trow trow-hex"><span class="tlabel" title={{ lst_font_color_tooltip }}>{{ lst_font_color }}</span><span style="position:relative;display:inline-block;width:44px;height:28px"><span id="ts_fcolsw" style="position:absolute;inset:0;background:#ffffff;border:1px solid var(--line);border-radius:6px;color-scheme:light;forced-color-adjust:none"></span><input type="color" id="ts_fcol" value="#ffffff" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;padding:0;border:0"></span><input type="text" class="hexfield" id="ts_fcolhex" value="#ffffff" maxlength="7" spellcheck="false" autocomplete="off" aria-label={{ lst_font_color_hex }}></div>
             <div class="trow trow-hex"><span class="tlabel" title={{ lst_bg_color_tooltip }}>{{ lst_bg_color_label }}</span><span style="position:relative;display:inline-block;width:44px;height:28px"><span id="ts_bcolsw" style="position:absolute;inset:0;background:#000000;border:1px solid var(--line);border-radius:6px;color-scheme:light;forced-color-adjust:none"></span><input type="color" id="ts_bcol" value="#000000" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;padding:0;border:0"></span><input type="text" class="hexfield" id="ts_bcolhex" value="#000000" maxlength="7" spellcheck="false" autocomplete="off" aria-label={{ lst_bg_color_hex }}></div>
-            <div class="trow"><span class="tlabel" title={{ lst_wrap_tooltip }}>Zawijaj (pre-wrap)</span><input type="checkbox" id="ts_ws" checked style="width:auto"><span></span></div>
-            <div class="trow"><span class="tlabel" title={{ lst_fit_slide_tooltip }}>Dopasuj do slajdu</span><input type="checkbox" id="ts_shrink" style="width:auto"><span></span></div>
+            <div class="trow"><span class="tlabel" title={{ lst_wrap_tooltip }}>{{ lst_wrap_label }}</span><input type="checkbox" id="ts_ws" checked style="width:auto"><span></span></div>
+            <div class="trow"><span class="tlabel" title={{ lst_fit_slide_tooltip }}>{{ lst_fit_slide_label }}</span><input type="checkbox" id="ts_shrink" style="width:auto"><span></span></div>
             <div id="txtset-msg"></div>
           </div>
         </div>
-        <div id="songinfo" aria-label="Informacje o Piosence" style="font-size:11px;margin-top:10px;border-top:1px solid #1f2733;
-             padding-top:6px;min-height:160px;max-height:320px;overflow:auto;color:#9fb3c8"><div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:8px">Informacje o Piosence</div></div>
+        <div id="songinfo" aria-label="{{ lst_song_info }}" style="font-size:11px;margin-top:10px;border-top:1px solid #1f2733;
+             padding-top:6px;min-height:160px;max-height:320px;overflow:auto;color:#9fb3c8"><div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:8px">{{ lst_song_info }}</div></div>
         </div>
         </div>
         <!-- V3 propose modal: opened by the „Propozuj do odtwarzania" button.
@@ -814,13 +814,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
         </details>
       <div id="hint">
         <span class="hitem"><span class="hicon">⌨️</span>{{ lst_shortcuts }}</span>
-        <span class="hitem"><kbd>←</kbd> poprzedni</span>
+        <span class="hitem"><kbd>←</kbd>{{ lst_short_prev }}</span>
         <span class="hitem"><kbd>→</kbd> {{ lst_short_next }}</span>
         <span class="hitem"><span class="hicon">◼</span> <kbd>B</kbd>/<kbd>Spacja</kbd> {{ lst_short_cover }}</span>
-        <span class="hitem"><kbd>Home</kbd> pierwszy</span>
-        <span class="hitem"><kbd>End</kbd> ostatni</span>
+        <span class="hitem"><kbd>Home</kbd>{{ lst_short_first }}</span>
+        <span class="hitem"><kbd>End</kbd>{{ lst_short_last }}</span>
         <span class="hitem"><kbd>Enter</kbd> {{ lst_confirm }}</span>
-        <span class="hitem"><kbd>Esc</kbd> anuluj</span>
+        <span class="hitem"><kbd>Esc</kbd>{{ lst_short_cancel }}</span>
       </div>
       </div>
       </div>
