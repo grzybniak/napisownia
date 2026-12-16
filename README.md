@@ -23,7 +23,7 @@ Lokalny, cross-platform system do wyświetlania tekstów piosenek na zewnętrzny
 ## Wymagania systemowe (software)
 
 - **System operacyjny:** Linux, macOS, Windows (WSL2)
-- **Python:** wersja 3.10 lub nowsza (zalecane 3.12+)
+- **Python:** wersja 3.11 lub nowsza (zalecane 3.12+)
 - **Biblioteki Python:**
   - FastAPI ≥ 0.115 — framework webowy
   - Uvicorn ≥ 0.30 — serwer ASGI
