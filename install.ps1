@@ -5,7 +5,7 @@
 # Skrypt tworzy wirtualne srodowisko .venv, instaluje zaleznosci (pyproject.toml)
 # i kopiuje .env, jesli nie masz jeszcze wlasnego.
 #
-# Wymagany: Python 3.10+ (https://www.python.org/downloads/) z zaznaczonym
+# Wymagany: Python 3.11+ (https://www.python.org/downloads/) z zaznaczonym
 # checkboxem "Add python.exe to PATH" przy instalacji.
 #
 # Uruchomienie po instalacji (z tego samego katalogu):

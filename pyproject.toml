@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "napisownia"
 version = "0.2.0"
 description = "Lokalny system do wyświetlania tekstów piosenek na ekranie HDMI (offline, cross-platform)."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115,<1",
     "uvicorn[standard]>=0.30,<1",
