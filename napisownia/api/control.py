@@ -19,6 +19,7 @@ from ..services import printing as pr
 from ..services.presentation import PresentationService
 from .auth import COOKIE, is_control_logged_in, issue_token, login_ok, require_control
 from .schemas import (
+    CustomTextIn,
     EventIdIn,
     EventIn,
     EventSongIn,
@@ -419,6 +420,31 @@ def api_qr(request: Request, _: None = Depends(require_control)) -> dict:
 def api_background(request: Request, _: None = Depends(require_control)) -> dict:
     _svc(request).toggle_background()
     return _svc(request).render_payload(mode="control")
+
+
+# V4: toggle the ad-hoc custom text on/off.  Mirrors /state/background (a
+# dedicated toggle that flips `custom_text_on` without touching the stored
+# text).  The #status button calls this; the #custom textarea autosave calls
+# /state/custom-text with {text}.
+@router.post("/state/custom", dependencies=[Depends(require_control)])
+def api_custom_toggle(request: Request) -> dict:
+    _svc(request).toggle_custom_text()
+    return _svc(request).render_payload(mode="control")
+
+
+# --- V4 ad-hoc (swój tekst) --------------------------------------------------
+# The operator types free-form text (dashboard-right, multi-line) and toggles
+# it ON in #status: /display paints only that text instead of the active slide.
+# OFF returns to the song.  Both `text` and `on` are optional; a missing field
+# is left as-is.  Cover (zaślepka) and the QR keep priority over it.
+@router.post("/state/custom-text", dependencies=[Depends(require_control)])
+def api_custom_text(body: CustomTextIn, request: Request) -> dict:
+    svc = _svc(request)
+    if body.text is not None:
+        svc.set_custom_text(body.text)
+    if body.on is not None:
+        svc.set_custom_text_on(body.on)
+    return svc.render_payload(mode="control")
 
 
 # G4 (V2): spec §8/§10 keyboard `Home`/`End` = jump to first / last slide.

@@ -51,6 +51,10 @@ def test_migration_adds_missing_pending_columns(tmp_path):
     cols = {c["name"] for c in inspect(eng).get_columns("presentation_state")}
     assert "pending_song_id" in cols, "pending_song_id not migrated"
     assert "pending_event_id" in cols, "pending_event_id not migrated"
+    # V12 (własny tekst ad-hoc): the two new columns must also be added in
+    # place so an old DB upgrades without a fresh file
+    assert "custom_text" in cols, "custom_text not migrated"
+    assert "custom_text_on" in cols, "custom_text_on not migrated"
     eng.dispose()
 
 

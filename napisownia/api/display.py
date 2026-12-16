@@ -600,6 +600,18 @@ body{padding:0}
 #txtset.collapsed #txtsetbody{display:none}
 #txtset.collapsed #txtsetcaret{transform:rotate(-90deg)}
 #txtsetbody{margin-top:10px;display:flex;flex-direction:column;gap:9px}
+/* V4: ad-hoc custom text box (foldable, mirrors #txtset styling) */
+#custom{background:var(--panel-2);border:1px solid var(--line)!important;border-radius:10px;padding:12px 14px!important;color:var(--muted)!important}
+#customhead{user-select:none;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--text);cursor:pointer}
+#customhead .tset-ic{font-size:15px;line-height:1;filter:saturate(.85)}
+#customhead #customcaret{margin-left:auto;opacity:.6;transition:transform .15s}
+#custom.collapsed #custombody{display:none}
+#custom.collapsed #customcaret{transform:rotate(-90deg)}
+#custombody{margin-top:10px;display:flex;flex-direction:column;gap:9px}
+#customhint{font-size:11px;opacity:.7}
+#custom-text{width:100%;box-sizing:border-box;resize:vertical;min-height:48px;background:#0b0f16;border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:14px;line-height:1.5;padding:8px 10px;font-family:inherit}
+#custom-text:focus{outline:none;border-color:var(--cyan, #22d3ee)}
+#custommsg{font-size:11px;opacity:.7;min-height:14px}
 .trow{display:grid;grid-template-columns:92px 1fr 46px;align-items:center;gap:10px}
 .trow .tlabel{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .trow .tval{font-size:12px;color:var(--text);text-align:right;font-variant-numeric:tabular-nums}
@@ -768,6 +780,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
         </div>
         <div id="songinfo" aria-label="{{ lst_song_info }}" style="font-size:11px;margin-top:10px;border-top:1px solid #1f2733;
              padding-top:6px;min-height:160px;max-height:320px;overflow:auto;color:#9fb3c8"><div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:8px">{{ lst_song_info }}</div></div>
+        <!-- V4: ad-hoc własny tekst (swoje teksty) — zwijane okienko z polem
+             textarea (puste na starcie, autosave → POST /api/state/custom-text).
+             Włączony toggle w #status pokazuje ten tekst zamiast slajdu piosenki. -->
+        <div id="custom" style="margin-top:10px">
+          <div id="customhead" role="button" tabindex="0" aria-expanded="true"><span class="tset-ic" aria-hidden="true">✎</span><span>{{ lst_custom }}</span><span id="customcaret" aria-hidden="true" style="float:right;opacity:.6">▾</span></div>
+          <div id="custombody">
+            <div id="customhint">{{ lst_custom_hint }}</div>
+            <textarea id="custom-text" rows="3" placeholder="{{ lst_custom_placeholder }}" spellcheck="false"></textarea>
+            <div id="custommsg"></div>
+          </div>
+        </div>
         </div>
         </div>
         <!-- V3 propose modal: opened by the „Propozuj do odtwarzania" button.
@@ -803,7 +826,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
             <span style="justify-self:end;display:flex;gap:6px;align-items:center"><button id="bgtoggle" type="button" title="{{ lst_toggle_bg }}" aria-pressed="false"
               style="width:auto;height:auto;padding:5px 12px;background:#10141c;color:#cbd5e1;border:1px solid #3a4658;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600" onclick="toggleBackground()">{{ lst_bg }}</button><button id="qrtoggle" type="button" title="{{ lst_toggle_qr }}" aria-pressed="false"
               style="width:auto;height:auto;padding:5px 12px;background:#10141c;color:#cbd5e1;border:1px solid #3a4658;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600">▦ QR</button><button id="covertoggle" type="button" title="{{ lst_toggle_cover }}" aria-pressed="false"
-              style="width:auto;height:auto;padding:5px 12px;background:#10141c;color:#cbd5e1;border:1px solid #3a4658;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600">{{ lst_zaślepka_small }}</button></span>
+              style="width:auto;height:auto;padding:5px 12px;background:#10141c;color:#cbd5e1;border:1px solid #3a4658;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600">{{ lst_zaślepka_small }}</button><button id="customtoggle" type="button" title="{{ lst_toggle_custom }}" aria-pressed="false"
+              style="width:auto;height:auto;padding:5px 12px;background:#10141c;color:#cbd5e1;border:1px solid #3a4658;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600" onclick="toggleCustomText()">{{ lst_custom_off }}</button></span>
           </div>
           <div style="display:flex;gap:8px;align-items:stretch">
           <div class="pv pvprev"><div class="pvcap">{{ lst_prev }}</div><div class="pvtext"></div><div class="pvmeta"></div></div>
@@ -855,6 +879,7 @@ const ACTION_URL = {
       cover: "/api/state/cover",
       qr: "/api/state/qr",
       bg: "/api/state/background",
+      custom: "/api/state/custom",
       confirm: "/api/state/confirm", cancel: "/api/state/cancel",
        };
 
@@ -969,6 +994,7 @@ function paintStatus(p){
   _coverToggleSet(!!(p && p.cover_enabled));
   _qrToggleSet(!!(p && p.qr_enabled));
   _bgtoggleSet(!!(p && p.background_enabled));
+  _customToggleSet(!!(p && p.custom_text_on));
 }
 const ws = new WebSocket((location.protocol==='https'?'wss':'ws')+'://'+location.host+'/ws/display?src=control');
 ws.onmessage=e=>{try{const p=JSON.parse(e.data).payload;currentSnap=p;paintStatus(p);paintPreview(p);loadPhList(true);}catch(_){}};
@@ -1027,6 +1053,37 @@ function _bgtoggleSet(on) {
 // Przełącznik tła: wywołaj /api/state/background (ten sam endpoint co skrót 't').
 function toggleBackground() {
   doAction("bg");
+}
+// V4: własny tekst (ad-hoc).  Toggle w #status — zielony gdy tekst jest
+// aktywny (wystawiany zamiast slajdu), szary gdy wyłączony.
+// Wymagane zachowanie z briefu: jeśli pole #custom jest PUSTE, toggle NIE
+// przełącza warstwy — zamiast tego rozwija panel, przewija do pola i focus
+// (odwrotna logika niż #txtset, który domyślnie zdomkowany).
+function toggleCustomText() {
+  const ta = document.getElementById('custom-text');
+  const wrap = document.getElementById('custom');
+  if (ta && !ta.value.trim() && wrap) {
+    if (wrap.classList.contains('collapsed')) {
+      wrap.classList.remove('collapsed');
+      if (localStorage) localStorage.setItem('custom_open', '1');
+    }
+    wrap.scrollIntoView({behavior: 'smooth', block: 'center'});
+    ta.focus();
+    if (ta.select) ta.select();
+    return;
+  }
+  doAction("custom");
+}
+
+function _customToggleSet(on) {
+  const b = document.getElementById('customtoggle');
+  if (!b) return;
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.style.background = on ? '#143326' : '#10141c';
+  b.style.color = on ? '#22c55e' : '#cbd5e1';
+  b.style.borderColor = on ? '#22c55e' : '#3a4658';
+  b.style.boxShadow = on ? '0 0 10px rgba(34,197,94,.4)' : 'none';
+  b.textContent = on ? '{{ lst_custom_on }}' : '{{ lst_custom_off }}';
 }
 
 function loadStats(){
@@ -1532,6 +1589,57 @@ async function uploadPlaceholder() {
        paintVals();
    })();
   });
+})();
+
+// --- V4: ad-hoc własny tekst (swoje teksty) — zwijane okienko, autosave. ---
+// Edytuje TEKST PIONOWEGO PROJEKTORA (nie profil): debiutuje z obecnym tekstem
+// (snapshot custom_text), przy każdym keystroke (debounce 400 ms) trafia w
+// POST /api/state/custom-text {text}.  Rozwinięte po starcie (przeciwnie niż
+// #txtset); stan zapisywany (custom_open=1).
+(function(){
+  const wrap = document.getElementById('custom');
+  const head = document.getElementById('customhead');
+  const ta   = document.getElementById('custom-text');
+  const out  = document.getElementById('custommsg');
+  if (!head || !wrap || !ta) return;
+  if (localStorage.getItem('custom_open') !== '0') wrap.classList.remove('collapsed');
+  const reflect = () => head.setAttribute('aria-expanded', String(!wrap.classList.contains('collapsed')));
+  reflect();
+  const toggle = () => { wrap.classList.toggle('collapsed');
+    localStorage.setItem('custom_open', wrap.classList.contains('collapsed') ? '0' : '1'); reflect(); };
+  head.addEventListener('click', e => { e.stopPropagation(); toggle(); });
+  head.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' '){ e.preventDefault(); e.stopPropagation(); toggle(); } });
+  let t=null;
+  function save(){
+    clearTimeout(t);
+    t=setTimeout(async ()=>{
+      try {
+        const r = await fetch('/api/state/custom-text', {method:'POST', credentials:'same-origin',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({text: ta.value})});
+        if (r.ok) out.textContent = '{{ lst_custom_saved }}';
+        else {
+          const j = await r.json().catch(()=>({}));
+          out.textContent = '{{ lst_error }} ' + (j.detail || ('HTTP ' + r.status));
+        }
+      } catch(_) {
+        out.textContent = '{{ lst_error_network_save }}';
+      }
+    }, 400);
+  }
+  ta.addEventListener('input', save);
+  ta.addEventListener('change', save);
+  // Hydrate from the live snapshot (the textarea debuts with whatever ad-hoc
+  // text is already stored), then wire the #status toggle button to #txtset
+  // off the persisted folded state.
+  (async ()=>{
+    try {
+      const r = await fetch('/api/state', {credentials:'same-origin'});
+      if (!r.ok) return;
+      const st = await r.json();
+      if (st && typeof st.custom_text === 'string' && st.custom_text.length) ta.value = st.custom_text;
+    } catch(_) {}
+  })();
 })();
 
 // --- G6.1 (V2): main operator screen — events + queue + search + preview ---
