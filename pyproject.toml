@@ -19,7 +19,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.5"]
+# httpx2: wymagane przez starlette.testclient (test_app_smoke); pytest-xdist:
+# pełny zestaw odpalany równolegle na testerze. Bez nich `uv sync --frozen`
+# daje venv, w którym testy nie startują.
+dev = ["pytest>=8.0", "ruff>=0.5", "pytest-xdist>=3.8", "httpx2>=2"]
+
+[tool.uv]
+# opentelemetry-api jest zależnością przechodnią FastAPI (telemetria).
+# Podbite dla CVE-2026-114603 (<=1.45.0) i CVE-2026-126360 (<=1.45.1),
+# obie łatane od 1.45.2. Trzymamy linię 1.45.x, bo 1.46.0 deprecjonuje
+# opentelemetry._logs, na którym stoi telemetria FastAPI 0.142.x.
+constraint-dependencies = ["opentelemetry-api>=1.45.2,<1.46"]
 
 [project.scripts]
 napisownia = "napisownia.main:run"
