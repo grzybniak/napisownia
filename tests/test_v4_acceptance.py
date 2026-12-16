@@ -535,3 +535,109 @@ def test_v4_17_api_errors_are_visible(live_server):
 
 def _state_err(base, jar):
     return _http("POST", base + "/api/state/select", {"song_id": 999999, "event_id": 1}, jar=jar)
+
+
+# ── scenario 19: custom (ad-hoc) text — set / toggle / clear (V12) ──────────
+
+
+def test_v4_19_custom_text_set_toggle_clear(live_server):
+    app, port = live_server
+    base = "http://127.0.0.1:%d" % port
+    jar = _login_jar(base)
+
+    # no projection active yet -> the custom layer is stored but OFF
+    frame = _snapshot_keys(base, jar)
+    assert frame.get("custom_text_on") is False, f"custom must default off: {frame.get('custom_text_on')}"
+
+    # STORING ad-hoc text (the #custom autosave posts {text} only) does NOT
+    # change the layer flag — typing is an edit, not an activation
+    snap = _state(base, jar, "/api/state/custom-text", {"text": "Witaj świecie"})
+    assert snap.get("custom_text") == "Witaj świecie", f"the text must be stored: {snap.get('custom_text')}"
+    assert snap.get("custom_text_on") is False, (
+        f"storing text must NOT flip the layer on (last command wins): {snap.get('custom_text_on')}"
+    )
+
+    # the toggle (the #status button) activates it; the projector then
+    # substitutes the ad-hoc text for the active slide (type="custom")
+    snap = _state(base, jar, "/api/state/custom")
+    assert snap.get("custom_text_on") is True, f"toggle must turn the custom layer on: {snap.get('custom_text_on')}"
+    cs = snap.get("current_slide") or {}
+    assert cs.get("type") == "custom" and cs.get("text") == "Witaj świecie", (
+        f"the active frame must be the custom text, got {cs}"
+    )
+
+    # the toggle endpoint flips the flag while keeping the stored text
+    snap = _state(base, jar, "/api/state/custom")
+    assert snap.get("custom_text_on") is False, f"toggle must turn the custom layer off: {snap.get('custom_text_on')}"
+    snap = _state(base, jar, "/api/state/custom")
+    assert snap.get("custom_text_on") is True, f"toggle must turn it back on: {snap.get('custom_text_on')}"
+    assert snap.get("custom_text") == "Witaj świecie", "toggling must not erase the stored text"
+    cs = snap.get("current_slide") or {}
+    assert cs.get("type") == "custom" and cs.get("text") == "Witaj świecie", (
+        f"the active frame must be the custom text, got {cs}"
+    )
+
+    # clearing the text does NOT touch the flag (store and toggle are separate
+    # commands) — the flag stays ON, but the renderer must refuse to project
+    # a blank ad-hoc slide.  This is the safety net: an empty text, even with
+    # the flag on, can never become the active frame.
+    snap = _state(base, jar, "/api/state/custom-text", {"text": ""})
+    assert snap.get("custom_text_on") is True, (
+        f"clearing the text must NOT flip the stored layer flag: {snap.get('custom_text_on')}"
+    )
+    cs = snap.get("current_slide") or {}
+    assert cs.get("type") != "custom", (
+        f"an empty ad-hoc text must NOT become the active frame, got {cs}"
+    )
+
+    # the same must hold for a whitespace-only text (blank == empty)
+    snap = _state(base, jar, "/api/state/custom-text", {"text": "   "})
+    assert (snap.get("current_slide") or {}).get("type") != "custom", (
+        f"a whitespace-only ad-hoc text must NOT become the active frame, got {snap.get('current_slide')}"
+    )
+
+
+# ── scenario 20: custom text survives a song change (regression) ────────────
+
+
+def test_v4_20_custom_text_survives_song_change(live_server):
+    """Changing the song must NOT drop the ad-hoc text or flip its layer off.
+
+    Regression: select_song()'s event_id branch rebuilt PresentationState by
+    hand and silently dropped custom_text / custom_text_on, so after picking a
+    new song the operator's text vanished and the toggle snapped back OFF.
+    """
+    app, port = live_server
+    base = "http://127.0.0.1:%d" % port
+    jar = _login_jar(base)
+
+    s1 = _seed_song(base, jar, "Piosenka A", slides=[("a1", "verse"), ("a2", "verse")])
+    s2 = _seed_song(base, jar, "Piosenka B", slides=[("b1", "verse"), ("b2", "verse")])
+    eid = _make_event(base, jar, "Lista")
+
+    # start song A, type the ad-hoc text, turn the layer ON
+    _state_select(base, jar, s1, eid)
+    _state(base, jar, "/api/state/custom-text", {"text": "Ogłoszenia parafialne"})
+    snap = _state(base, jar, "/api/state/custom")
+    assert snap["custom_text_on"] is True, f"precondition: layer must be ON: {snap.get('custom_text_on')}"
+
+    # now change the song (the exact /state/select call the operator UI makes)
+    snap = _state_select(base, jar, s2, eid)
+    assert snap["song_id"] == s2, f"the new song must be active: {snap['song_id']}"
+    assert snap["custom_text"] == "Ogłoszenia parafialne", (
+        f"changing song must keep the stored ad-hoc text: {snap.get('custom_text')!r}"
+    )
+    assert snap["custom_text_on"] is True, (
+        f"changing song must NOT flip the ad-hoc layer off: {snap.get('custom_text_on')}"
+    )
+    cs = snap.get("current_slide") or {}
+    assert cs.get("type") == "custom" and cs.get("text") == "Ogłoszenia parafialne", (
+        f"the ad-hoc text must still be the active frame after a song change, got {cs}"
+    )
+
+    # and it survives a plain slide step too (next/prev must not touch it)
+    snap = _state(base, jar, "/api/state/next")
+    assert snap["custom_text"] == "Ogłoszenia parafialne" and snap["custom_text_on"] is True, (
+        f"slide step must not drop the ad-hoc layer: {snap.get('custom_text')!r} "
+        f"{snap.get('custom_text_on')}"
+    )

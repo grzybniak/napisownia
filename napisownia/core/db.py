@@ -173,6 +173,12 @@ class PresentationStateTable(Base):
     # the slide text (cover_enabled paints it OVER).  Independent flag, so a
     # new DB column is migrated in by _migrate_missing_columns.
     background_enabled: Mapped[int] = Column(Integer, default=0)
+    # V4 ad-hoc (swój tekst): free-form text typed by the operator, shown
+    # VERBATIM on /display while custom_text_on is set — a stand-in for the
+    # active slide's text (cover/QR keep priority).  Literal defaults keep
+    # the additive forward-migration (_migrate_missing_columns) working.
+    custom_text: Mapped[str] = Column(Text, default="")
+    custom_text_on: Mapped[int] = Column(Integer, default=0)
 
 
 # --------------------------------------------------------------------

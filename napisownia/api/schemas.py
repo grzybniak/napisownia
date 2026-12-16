@@ -81,6 +81,16 @@ class EventIdIn(BaseModel):
     event_id: int
 
 
+class CustomTextIn(BaseModel):
+    """V4 ad-hoc (swój tekst): set the operator's free-form text and/or its
+    on/off toggle.  Both fields optional — omit a field to leave it as-is.
+    text  = the ad-hoc text (multi-line, spaces preserved)
+    on    = whether the ad-hoc text is currently painted on /display"""
+
+    text: Optional[str] = None
+    on: Optional[bool] = None
+
+
 class ProfileIn(BaseModel):
     name: str
     aspect: str = "16:9"

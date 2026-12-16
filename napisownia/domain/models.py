@@ -241,6 +241,13 @@ class PresentationState:
     # until confirm_pending(). See spec §6 / DoD #7.
     pending_song_id: Optional[int] = None
     pending_event_id: Optional[int] = None
+    # V4 ad-hoc (swój tekst): free-form text the operator types (textarea in
+    # the operator panel) and can toggle ON to paint it VERBATIM on /display
+    # instead of the active slide's text.  OFF = the song slide returns.
+    # Empty text + ON = a blank (no text) screen — no fallback to the song.
+    # Layer priority unchanged: cover (zaślepka) and the QR win over it.
+    custom_text: str = ""
+    custom_text_on: bool = False
 
     # --- transitions (the spec's "last command wins") ----------------------
     def next_slide(self, song: "Optional[Song]") -> "PresentationState":
@@ -308,3 +315,29 @@ class PresentationState:
 
     def toggle_background(self) -> "PresentationState":
         return self.set_background(not self.background_enabled)
+
+    # --- V4 ad-hoc (swój tekst) ---------------------------------------------
+    def set_custom_text(self, text: str) -> "PresentationState":
+        """Store the operator's ad-hoc text.  Does NOT change the on/off flag.
+
+        The flag stays as-is (last command wins for the *toggle*, but typing a
+        new text is a separate edit action, not a layer toggle)."""
+        return replace(self, custom_text=text)
+
+    def set_custom_text_on(self, enabled: bool) -> "PresentationState":
+        """Toggle the ad-hoc text layer ON/OFF without touching the stored text.
+
+        Independent of cover/QR (they keep their own priority) and of the
+        song/slide (which stay put behind the ad-hoc text)."""
+        return replace(self, custom_text_on=enabled)
+
+    def toggle_custom_text(self) -> "PresentationState":
+        """Flip the ad-hoc text layer.  Turning it ON requires a non-blank
+        text — an empty/whitespace-only text can never become active (a blank
+        slide must never hit the projector).  Turning it OFF is always allowed.
+        Real text (including spaces/newlines) is preserved verbatim, never trimmed."""
+        if not self.custom_text_on:
+            if not self.custom_text.strip():
+                return self  # no text to show → stay OFF
+            return self.set_custom_text_on(True)
+        return self.set_custom_text_on(False)

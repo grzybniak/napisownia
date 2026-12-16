@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 
 # QR helpers imported lazily inside render_payload(mode="qr") to avoid a
 # circular import: presentation → api/__init__ → control → presentation.
@@ -52,6 +53,8 @@ class PresentationService:
                     active_profile_id=row.active_profile_id,
                     pending_song_id=getattr(row, "pending_song_id", None),
                     pending_event_id=getattr(row, "pending_event_id", None),
+                    custom_text=getattr(row, "custom_text", "") or "",
+                    custom_text_on=bool(getattr(row, "custom_text_on", False)),
                 )
 
     def _persist(self):
@@ -70,6 +73,10 @@ class PresentationService:
             row.active_profile_id = st.active_profile_id
             row.pending_song_id = st.pending_song_id
             row.pending_event_id = st.pending_event_id
+            if hasattr(row, "custom_text"):
+                row.custom_text = st.custom_text
+            if hasattr(row, "custom_text_on"):
+                row.custom_text_on = 1 if st.custom_text_on else 0
             s.commit()
 
     # --- helpers ------------------------------------------------------------
@@ -128,17 +135,7 @@ class PresentationService:
 
     def to_index(self, index):
         st = self.get_state()
-        return self.apply(
-            PresentationState(
-                event_id=st.event_id,
-                song_id=st.song_id,
-                slide_index=index,
-                cover_enabled=st.cover_enabled,
-                qr_enabled=st.qr_enabled,
-                background_enabled=st.background_enabled,
-                active_profile_id=st.active_profile_id,
-            )
-        )
+        return self.apply(replace(st, slide_index=index))
 
     def select_song(self, song_id, event_id=None):
         song = self.get_song(song_id)
@@ -147,15 +144,7 @@ class PresentationService:
         st = self.get_state()
         new = st.select_song(song)
         if event_id is not None:
-            new = PresentationState(
-                event_id=event_id,
-                song_id=new.song_id,
-                slide_index=0,
-                cover_enabled=new.cover_enabled,
-                qr_enabled=new.qr_enabled,
-                background_enabled=new.background_enabled,
-                active_profile_id=new.active_profile_id,
-            )
+            new = replace(new, event_id=event_id, slide_index=0)
         return self.apply(new)
 
     def cover_on(self):
@@ -187,6 +176,16 @@ class PresentationService:
 
     def toggle_background(self):
         return self.apply(self.get_state().toggle_background())
+
+    # --- V4 ad-hoc (swój tekst) ---------------------------------------------
+    def set_custom_text(self, text: str):
+        return self.apply(self.get_state().set_custom_text(text))
+
+    def set_custom_text_on(self, enabled: bool):
+        return self.apply(self.get_state().set_custom_text_on(bool(enabled)))
+
+    def toggle_custom_text(self):
+        return self.apply(self.get_state().toggle_custom_text())
 
     def _should_cover(self) -> bool:
         """A cover that also has the QR active does NOT hide text — the QR
@@ -422,6 +421,16 @@ class PresentationService:
             # song.  prev/next are None at the ends (no phantom slide).
             prev_slide = _slide_at(st.slide_index - 1)
             next_slide = _slide_at(st.slide_index + 1)
+        # V4 ad-hoc (swój tekst): when the toggle is ON the operator's typed
+        # text REPLACES the active slide on the projector — one "slide", the
+        # song navigation stays put behind it (frozen index/count: the
+        # prev/next neighbours are not recomputed for the custom text).
+        # Cover and the QR keep their priority and are drawn on top of it.
+        # A blank (whitespace-only) ad-hoc text can never become the active
+        # frame — the flag alone must not project an empty slide.
+        if st.custom_text_on and st.custom_text.strip():
+            current = {"text": st.custom_text, "type": "custom"}
+            prev_slide = next_slide = None
         pending_song = self.get_song(st.pending_song_id) if st.pending_song_id is not None else None
         # Lazy imports break the presentation → api/__init__ → control cycle.
         from ..api.qrcode import make_qr_data_uri, make_wifi_qr_data_uri
@@ -446,6 +455,11 @@ class PresentationService:
             "song_author": song.author if song else None,
             "slide_count": song.slide_count if song else 0,
             "current_slide": current,
+            # V4 ad-hoc (swój tekst): the operator's typed text + its on/off
+            # flag.  Clients paint the custom text instead of the slide while
+            # the flag is set (cover/QR stay on top of it).
+            "custom_text": st.custom_text,
+            "custom_text_on": st.custom_text_on,
             # G6.1: prev/next neighbours for the operator's 3-panel preview.
             "prev_slide": prev_slide,
             "next_slide": next_slide,
